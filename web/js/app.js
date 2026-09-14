@@ -1,0 +1,2089 @@
+/**
+ * ITU LaTeX Exam Studio - Main Application Logic
+ */
+
+document.addEventListener("DOMContentLoaded", () => {
+  // --- App State ---
+  let examData = JSON.parse(JSON.stringify(EXAM_PRESETS.itu_data_structures.data));
+  let showSolutions = false;
+  let activeTab = "paper";
+  let zoomMode = "auto"; // "auto" (fit width) or "manual"
+  let currentScale = 1.0;
+
+  // --- DOM Elements ---
+  const presetSelect = document.getElementById("presetSelect");
+  const solutionToggle = document.getElementById("solutionToggle");
+  const btnPrint = document.getElementById("btnPrint");
+  const btnExportJson = document.getElementById("btnExportJson");
+  const jsonFileInput = document.getElementById("jsonFileInput");
+  const btnRandomize = document.getElementById("btnRandomize");
+  const themeToggleBtn = document.getElementById("themeToggleBtn");
+  const btnToggleSidebar = document.getElementById("btnToggleSidebar");
+  const studioContainer = document.querySelector(".studio-container");
+  
+  const totalScoreDisplay = document.getElementById("totalScoreDisplay");
+  const scoreStatusBadge = document.getElementById("scoreStatusBadge");
+  const questionCountBadge = document.getElementById("questionCountBadge");
+  const questionsContainer = document.getElementById("questionsContainer");
+
+  const tabBtnPaper = document.getElementById("tabBtnPaper");
+  const tabBtnLatex = document.getElementById("tabBtnLatex");
+  const paperPreviewTab = document.getElementById("paperPreviewTab");
+  const paperZoomControls = document.getElementById("paperZoomControls");
+  const zoomSelect = document.getElementById("zoomSelect");
+  const zoomOptAuto = document.getElementById("zoomOptAuto");
+  const latexCodeTab = document.getElementById("latexCodeTab");
+  const latexActions = document.getElementById("latexActions");
+  const latexCodeDisplay = document.getElementById("latexCodeDisplay");
+  const btnCopyLatex = document.getElementById("btnCopyLatex");
+  const btnDownloadTex = document.getElementById("btnDownloadTex");
+
+  // Metadata Inputs
+  const metaInstitution = document.getElementById("metaInstitution");
+  const metaDepartment = document.getElementById("metaDepartment");
+  const metaCourseCode = document.getElementById("metaCourseCode");
+  const metaBookletVersion = document.getElementById("metaBookletVersion");
+  const btnToggleBooklet = document.getElementById("btnToggleBooklet");
+  const metaCourseName = document.getElementById("metaCourseName");
+  const metaTerm = document.getElementById("metaTerm");
+  const metaExamType = document.getElementById("metaExamType");
+  const metaDuration = document.getElementById("metaDuration");
+  const metaDate = document.getElementById("metaDate");
+  const metaInstructors = document.getElementById("metaInstructors");
+  const metaInstructions = document.getElementById("metaInstructions");
+  const btnToggleInstructions = document.getElementById("btnToggleInstructions");
+  const metaLogoPath = document.getElementById("metaLogoPath");
+  const logoFileInput = document.getElementById("logoFileInput");
+  const btnResetLogo = document.getElementById("btnResetLogo");
+  const btnToggleLogo = document.getElementById("btnToggleLogo");
+  const logoThumbnailImg = document.getElementById("logoThumbnailImg");
+
+  // Modals
+  const randomizerModal = document.getElementById("randomizerModal");
+  const questionBankModal = document.getElementById("questionBankModal");
+  const btnOpenQuestionBank = document.getElementById("btnOpenQuestionBank");
+  const btnExecuteRandomize = document.getElementById("btnExecuteRandomize");
+  const randomizerResultsArea = document.getElementById("randomizerResultsArea");
+  const randomizerResultsList = document.getElementById("randomizerResultsList");
+  const btnBulkPrintStudents = document.getElementById("btnBulkPrintStudents");
+  const btnBulkPrintSolutions = document.getElementById("btnBulkPrintSolutions");
+  let lastGeneratedBooklets = [];
+
+  // --- Initialize App ---
+  function init() {
+    bindEvents();
+    syncMetadataInputs();
+    renderQuestionCards();
+    updateTotalScore();
+    renderLivePreview();
+  }
+
+  // --- Bind Event Listeners ---
+  function bindEvents() {
+    // Preset Selector
+    presetSelect.addEventListener("change", (e) => {
+      const val = e.target.value;
+      if (val === "blank") {
+        examData = {
+          metadata: {
+            institution: "Istanbul Technical University",
+            department: "Department of AI & Data Engineering",
+            course_code: "YZV 101E",
+            course_name: "Introduction to AI",
+            booklet_version: "A",
+            term: "2025-2026 Fall",
+            exam_type: "Midterm Exam",
+            duration: "90 mins.",
+            instructors: "Faculty Member",
+            date: "",
+            room: "",
+            instructions: ["Write all answers in designated boxes."],
+            show_instructions: false,
+            show_logo: true,
+            logo_path: "logo.jpg"
+          },
+          questions: [
+            {
+              id: "q1",
+              type: "box",
+              points: 25,
+              prompt: "Explain the main differences between supervised and unsupervised learning.",
+              box_height_cm: 7.0,
+              line_count: 6,
+              solution: "",
+              page_break_after: false
+            }
+          ]
+        };
+      } else if (EXAM_PRESETS[val]) {
+        examData = JSON.parse(JSON.stringify(EXAM_PRESETS[val].data));
+      }
+      syncMetadataInputs();
+      renderQuestionCards();
+      updateTotalScore();
+      renderLivePreview();
+    });
+
+    // Solutions Toggle
+    solutionToggle.addEventListener("change", (e) => {
+      showSolutions = e.target.checked;
+      renderQuestionCards();
+      renderLivePreview();
+    });
+
+    // Tab Switching
+    tabBtnPaper.addEventListener("click", () => switchTab("paper"));
+    tabBtnLatex.addEventListener("click", () => switchTab("latex"));
+
+    // Copy & Download LaTeX
+    btnCopyLatex.addEventListener("click", copyLatexCode);
+    btnDownloadTex.addEventListener("click", downloadLatexFile);
+
+    // Print / PDF
+    btnPrint.addEventListener("click", () => {
+      switchTab("paper");
+      const code = (examData.metadata.course_code || "Sinav").replace(/\s+/g, "_");
+      const booklet = examData.metadata.booklet_version ? `_Kitapcik_${examData.metadata.booklet_version}` : "";
+      const solSuffix = showSolutions ? "_Cozumler" : "";
+      const prevTitle = document.title;
+      document.title = `${code}${booklet}${solSuffix}`;
+      window.print();
+      setTimeout(() => {
+        document.title = prevTitle;
+      }, 1500);
+    });
+
+    // JSON Export / Import
+    btnExportJson.addEventListener("click", exportProjectJson);
+    jsonFileInput.addEventListener("change", importProjectJson);
+
+    // Theme Toggle
+    themeToggleBtn.addEventListener("click", () => {
+      const current = document.documentElement.getAttribute("data-theme") || "light";
+      const next = current === "light" ? "dark" : "light";
+      document.documentElement.setAttribute("data-theme", next);
+      themeToggleBtn.innerHTML = next === "dark" 
+        ? '<i class="fa-solid fa-sun text-warning"></i>' 
+        : '<i class="fa-solid fa-moon"></i>';
+    });
+
+    // Zoom Dropdown Control (Google Docs style)
+    if (zoomSelect) {
+      zoomSelect.addEventListener("change", (e) => {
+        const val = e.target.value;
+        if (val === "auto") {
+          zoomMode = "auto";
+        } else {
+          zoomMode = "manual";
+          currentScale = parseFloat(val);
+        }
+        applyPaperZoom();
+      });
+    }
+
+    // Ctrl+Wheel or Meta+Wheel to zoom
+    if (paperPreviewTab) {
+      paperPreviewTab.addEventListener("wheel", (e) => {
+        if (e.ctrlKey || e.metaKey) {
+          e.preventDefault();
+          zoomMode = "manual";
+          const delta = e.deltaY < 0 ? 0.05 : -0.05;
+          currentScale = Math.min(2.0, Math.max(0.3, Math.round((currentScale + delta) * 100) / 100));
+          applyPaperZoom();
+        }
+      }, { passive: false });
+    }
+
+    // Window resize handler for auto-fit
+    window.addEventListener("resize", () => {
+      if (activeTab === "paper" && zoomMode === "auto") {
+        applyPaperZoom();
+      }
+    });
+
+    // Sidebar Toggle
+    if (btnToggleSidebar && studioContainer) {
+      btnToggleSidebar.addEventListener("click", () => {
+        studioContainer.classList.toggle("sidebar-collapsed");
+        const isCollapsed = studioContainer.classList.contains("sidebar-collapsed");
+        btnToggleSidebar.title = isCollapsed ? "Sol Menüyü Göster" : "Sol Menüyü Gizle";
+        setTimeout(() => {
+          if (activeTab === "paper" && zoomMode === "auto") {
+            applyPaperZoom();
+          }
+        }, 260);
+      });
+    }
+
+    // Metadata form inputs live update
+    const metaFields = [
+      { el: metaInstitution, key: "institution" },
+      { el: metaDepartment, key: "department" },
+      { el: metaCourseCode, key: "course_code" },
+      { el: metaBookletVersion, key: "booklet_version" },
+      { el: metaCourseName, key: "course_name" },
+      { el: metaTerm, key: "term" },
+      { el: metaExamType, key: "exam_type" },
+      { el: metaDuration, key: "duration" },
+      { el: metaDate, key: "date" },
+      { el: metaInstructors, key: "instructors" }
+    ];
+
+    metaFields.forEach(f => {
+      f.el.addEventListener("input", (e) => {
+        examData.metadata[f.key] = e.target.value;
+        renderLivePreview();
+      });
+    });
+
+    metaInstructions.addEventListener("input", (e) => {
+      examData.metadata.instructions = e.target.value.split("\n").filter(l => l.trim().length > 0);
+      renderLivePreview();
+    });
+
+    if (btnToggleInstructions) {
+      btnToggleInstructions.addEventListener("click", () => {
+        examData.metadata.show_instructions = !examData.metadata.show_instructions;
+        updateInstructionsButtonState();
+        renderLivePreview();
+      });
+    }
+
+    // Logo Handlers
+    if (logoFileInput) {
+      logoFileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const dataUrl = event.target.result;
+          examData.metadata.logo_url = dataUrl;
+          examData.metadata.logo_path = file.name || "logo.png";
+          examData.metadata.show_logo = true;
+          if (metaLogoPath) metaLogoPath.value = examData.metadata.logo_path;
+          updateLogoButtonState();
+          renderLivePreview();
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    if (btnResetLogo) {
+      btnResetLogo.addEventListener("click", () => {
+        examData.metadata.logo_url = "assets/logo.jpg";
+        examData.metadata.logo_path = "logo.jpg";
+        examData.metadata.show_logo = true;
+        if (metaLogoPath) metaLogoPath.value = "logo.jpg";
+        updateLogoButtonState();
+        renderLivePreview();
+      });
+    }
+
+    if (btnToggleLogo) {
+      btnToggleLogo.addEventListener("click", () => {
+        examData.metadata.show_logo = examData.metadata.show_logo === false ? true : false;
+        updateLogoButtonState();
+        renderLivePreview();
+      });
+    }
+
+    if (btnToggleBooklet) {
+      btnToggleBooklet.addEventListener("click", () => {
+        examData.metadata.show_booklet_version = examData.metadata.show_booklet_version === false ? true : false;
+        updateBookletButtonState();
+        renderLivePreview();
+      });
+    }
+
+    if (metaLogoPath) {
+      metaLogoPath.addEventListener("input", (e) => {
+        examData.metadata.logo_path = e.target.value.trim() || "logo.jpg";
+        renderLivePreview();
+      });
+    }
+
+    // Add Question buttons
+    document.querySelectorAll(".add-q-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const type = btn.getAttribute("data-type");
+        addNewQuestion(type);
+      });
+    });
+
+    // Modals
+    btnRandomize.addEventListener("click", () => {
+      randomizerModal.classList.add("is-open");
+      randomizerResultsArea.style.display = "none";
+    });
+
+    btnExecuteRandomize.addEventListener("click", handleRandomizeExecution);
+
+    if (btnBulkPrintStudents) {
+      btnBulkPrintStudents.addEventListener("click", () => {
+        if (!lastGeneratedBooklets || lastGeneratedBooklets.length === 0) return;
+        const code = (examData.metadata.course_code || "Sinav").replace(/\s+/g, "_");
+        const filename = `${code}_Tum_Kitapciklar_Sinav`;
+        const list = lastGeneratedBooklets.map(b => ({ exam: b.stuExam, isSolution: false }));
+        printCombinedExams(list, filename);
+      });
+    }
+
+    if (btnBulkPrintSolutions) {
+      btnBulkPrintSolutions.addEventListener("click", () => {
+        if (!lastGeneratedBooklets || lastGeneratedBooklets.length === 0) return;
+        const code = (examData.metadata.course_code || "Sinav").replace(/\s+/g, "_");
+        const filename = `${code}_Tum_Kitapciklar_Cozumler`;
+        const list = lastGeneratedBooklets.map(b => ({ exam: b.solExam, isSolution: true }));
+        printCombinedExams(list, filename);
+      });
+    }
+
+    btnOpenQuestionBank.addEventListener("click", () => {
+      renderQuestionBankModal();
+      questionBankModal.classList.add("is-open");
+    });
+
+    document.querySelectorAll(".modal-close").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".modal-backdrop").forEach(m => m.classList.remove("is-open"));
+      });
+    });
+  }
+
+  // --- Update Instructions Button Icon & State ---
+  function updateInstructionsButtonState() {
+    const isShown = !!(examData.metadata && examData.metadata.show_instructions);
+    if (btnToggleInstructions) {
+      btnToggleInstructions.innerHTML = isShown
+        ? '<i class="fa-solid fa-eye text-primary"></i>'
+        : '<i class="fa-solid fa-eye-slash text-muted"></i>';
+      btnToggleInstructions.title = isShown
+        ? 'Yönergeler Kutusunu Sınav Kağıdında Gizle'
+        : 'Yönergeler Kutusunu Sınav Kağıdında Göster';
+    }
+  }
+
+  // --- Update Booklet Button Icon & State ---
+  function updateBookletButtonState() {
+    const isShown = examData.metadata && examData.metadata.show_booklet_version !== false;
+    if (btnToggleBooklet) {
+      btnToggleBooklet.innerHTML = isShown
+        ? '<i class="fa-solid fa-eye text-primary"></i>'
+        : '<i class="fa-solid fa-eye-slash text-muted"></i>';
+      btnToggleBooklet.title = isShown
+        ? 'Kitapçık Kutusunu Sınav Kağıdında Gizle'
+        : 'Kitapçık Kutusunu Sınav Kağıdında Göster';
+    }
+  }
+
+  // --- Update Logo Button Icon & State ---
+  function updateLogoButtonState() {
+    const isShown = examData.metadata && examData.metadata.show_logo !== false;
+    if (btnToggleLogo) {
+      btnToggleLogo.innerHTML = isShown
+        ? '<i class="fa-solid fa-eye text-primary"></i>'
+        : '<i class="fa-solid fa-eye-slash text-muted"></i>';
+      btnToggleLogo.title = isShown
+        ? 'Logoyu Sınav Kağıdında Gizle'
+        : 'Logoyu Sınav Kağıdında Göster';
+    }
+    if (logoThumbnailImg) {
+      let src = (examData.metadata && (examData.metadata.logo_url || examData.metadata.logo_path)) || "assets/logo.jpg";
+      if (!src.startsWith("data:") && !src.startsWith("http") && !src.startsWith("assets/")) {
+        src = "assets/" + src;
+      }
+      logoThumbnailImg.src = src;
+      logoThumbnailImg.style.opacity = isShown ? "1" : "0.35";
+    }
+  }
+
+  // --- Sync Metadata Form Inputs ---
+  function syncMetadataInputs() {
+    const meta = examData.metadata || {};
+    metaInstitution.value = meta.institution ?? "";
+    metaDepartment.value = meta.department ?? "";
+    metaCourseCode.value = meta.course_code ?? "";
+    metaBookletVersion.value = meta.booklet_version ?? "";
+    metaCourseName.value = meta.course_name ?? "";
+    metaTerm.value = meta.term ?? "";
+    metaExamType.value = meta.exam_type ?? "";
+    metaDuration.value = meta.duration ?? "";
+    metaDate.value = meta.date ?? "";
+    metaInstructors.value = meta.instructors ?? "";
+    metaInstructions.value = (meta.instructions || []).join("\n");
+    if (metaLogoPath) metaLogoPath.value = meta.logo_path || "logo.jpg";
+    updateInstructionsButtonState();
+    updateBookletButtonState();
+    updateLogoButtonState();
+  }
+
+  // --- Tab Management ---
+  function switchTab(tab) {
+    activeTab = tab;
+    if (tab === "paper") {
+      tabBtnPaper.classList.add("active");
+      tabBtnLatex.classList.remove("active");
+      paperPreviewTab.style.display = "flex";
+      if (paperZoomControls) paperZoomControls.style.display = "flex";
+      latexCodeTab.style.display = "none";
+      latexActions.style.display = "none";
+      requestAnimationFrame(() => applyPaperZoom());
+    } else {
+      tabBtnLatex.classList.add("active");
+      tabBtnPaper.classList.remove("active");
+      paperPreviewTab.style.display = "none";
+      if (paperZoomControls) paperZoomControls.style.display = "none";
+      latexCodeTab.style.display = "flex";
+      latexActions.style.display = "flex";
+      updateLatexSource();
+    }
+  }
+
+  // --- Score Calculation ---
+  function updateTotalScore() {
+    examData.questions.forEach(q => {
+      if (q.type === "multipart" && Array.isArray(q.subparts) && q.subparts.length > 0) {
+        q.points = q.subparts.reduce((sum, sp) => sum + (parseInt(sp.points) || 0), 0);
+      }
+    });
+    const total = examData.questions.reduce((sum, q) => sum + (parseInt(q.points) || 0), 0);
+    if (totalScoreDisplay) totalScoreDisplay.textContent = `${total} / 100`;
+    if (questionCountBadge) questionCountBadge.textContent = `${examData.questions.length} Soru (${total} Puan)`;
+
+    if (scoreStatusBadge) {
+      if (total === 100) {
+        scoreStatusBadge.className = "score-badge-valid";
+        scoreStatusBadge.innerHTML = '<i class="fa-solid fa-circle-check"></i> 100 Puan Tam';
+      } else {
+        scoreStatusBadge.className = "score-badge-warn";
+        scoreStatusBadge.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${total} / 100 Puan`;
+      }
+    }
+  }
+
+  // --- Add Question Helper ---
+  function addNewQuestion(type) {
+    const nextId = "q_" + Date.now();
+    const newQ = {
+      id: nextId,
+      type: type || "box",
+      points: 10,
+      prompt: "",
+      box_height_cm: 7.0,
+      line_count: 6,
+      choices: [
+        { text: "", is_correct: false },
+        { text: "", is_correct: true },
+        { text: "", is_correct: false },
+        { text: "", is_correct: false }
+      ],
+      choice_columns: 1,
+      choice_format: "(A)",
+      tf_statements: [
+        { statement: "", is_correct: true },
+        { statement: "", is_correct: false }
+      ],
+      subparts: [
+        { label: "a", points: 5, prompt: "", box_height_cm: 4.0, solution: "" },
+        { label: "b", points: 5, prompt: "", box_height_cm: 4.0, solution: "" }
+      ],
+      code_snippet: "",
+      code_language: "python",
+      solution: "",
+      image_path: "",
+      image_url: "",
+      image_width_cm: 6.0,
+      image_caption: "",
+      image_position: "bottom",
+      page_break_after: false
+    };
+
+    examData.questions.push(newQ);
+    renderQuestionCards();
+    updateTotalScore();
+    renderLivePreview();
+  }
+
+  // --- Render Question Cards in Editor ---
+  function renderQuestionCards() {
+    questionsContainer.innerHTML = "";
+
+    examData.questions.forEach((q, index) => {
+      const qNum = index + 1;
+      const card = document.createElement("div");
+      card.className = "q-card";
+      card.setAttribute("data-id", q.id);
+
+      let typeDetailsHtml = "";
+      if (q.type === "box" || q.type === "grid") {
+        typeDetailsHtml = `
+          <div class="form-group" style="margin-top: 0.5rem;">
+            <label class="form-label">Cevap Kutusu Yüksekliği: <strong>${q.box_height_cm || 7.0} cm</strong></label>
+            <input type="range" class="form-control q-box-height-range" min="3" max="18" step="0.5" value="${q.box_height_cm || 7.0}">
+          </div>
+        `;
+      } else if (q.type === "lines" || q.type === "dotted") {
+        typeDetailsHtml = `
+          <div class="form-group" style="margin-top: 0.5rem;">
+            <label class="form-label">Çizgi Sayısı: <strong>${q.line_count || 6}</strong></label>
+            <input type="range" class="form-control q-line-count-range" min="2" max="15" step="1" value="${q.line_count || 6}">
+          </div>
+        `;
+      } else if (q.type === "mcq") {
+        const choiceFmt = q.choice_format || "(A)";
+        const choicesHtml = (q.choices || []).map((c, cIdx) => `
+          <div class="mcq-choice-row">
+            <input type="radio" name="mcq_correct_${q.id}" ${c.is_correct ? 'checked' : ''} data-choice-idx="${cIdx}" title="Doğru şık olarak işaretle">
+            <span class="mcq-choice-badge">${formatChoiceLabel(cIdx, choiceFmt)}</span>
+            <input type="text" class="form-control q-choice-text" data-choice-idx="${cIdx}" value="${escapeHtml(c.text || '')}" placeholder="Şık açıklaması...">
+            <button class="btn btn-sm btn-icon btn-remove-choice" data-choice-idx="${cIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+          </div>
+        `).join("");
+
+        typeDetailsHtml = `
+          <div style="margin-top: 0.6rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; gap: 8px; flex-wrap: wrap;">
+              <div style="display: flex; align-items: center; gap: 6px;">
+                <span class="form-label" style="margin-bottom: 0;">Şıklar:</span>
+                <select class="form-control q-choice-format" style="width: auto; padding: 0.2rem 0.4rem; font-size: 0.75rem; height: 26px;">
+                  <option value="(A)" ${choiceFmt === '(A)' ? 'selected' : ''}>(A), (B), (C)</option>
+                  <option value="A)" ${choiceFmt === 'A)' ? 'selected' : ''}>A), B), C)</option>
+                  <option value="A." ${choiceFmt === 'A.' ? 'selected' : ''}>A., B., C.</option>
+                  <option value="(a)" ${choiceFmt === '(a)' ? 'selected' : ''}>(a), (b), (c)</option>
+                  <option value="a)" ${choiceFmt === 'a)' ? 'selected' : ''}>a), b), c)</option>
+                  <option value="a." ${choiceFmt === 'a.' ? 'selected' : ''}>a., b., c.</option>
+                  <option value="(1)" ${choiceFmt === '(1)' ? 'selected' : ''}>(1), (2), (3)</option>
+                  <option value="1)" ${choiceFmt === '1)' ? 'selected' : ''}>1), 2), 3)</option>
+                  <option value="1." ${choiceFmt === '1.' ? 'selected' : ''}>1., 2., 3.</option>
+                  <option value="(i)" ${choiceFmt === '(i)' ? 'selected' : ''}>(i), (ii), (iii)</option>
+                  <option value="i)" ${choiceFmt === 'i)' ? 'selected' : ''}>i), ii), iii)</option>
+                  <option value="i." ${choiceFmt === 'i.' ? 'selected' : ''}>i., ii., iii.</option>
+                  <option value="(I)" ${choiceFmt === '(I)' ? 'selected' : ''}>(I), (II), (III)</option>
+                  <option value="I)" ${choiceFmt === 'I)' ? 'selected' : ''}>I), II), III)</option>
+                  <option value="I." ${choiceFmt === 'I.' ? 'selected' : ''}>I., II., III.</option>
+                  <option value="[ ]" ${choiceFmt === '[ ]' ? 'selected' : ''}>[ ] Boş Kutu</option>
+                </select>
+              </div>
+              <button class="btn btn-sm btn-add-choice"><i class="fa-solid fa-plus"></i> Şık Ekle</button>
+            </div>
+            ${choicesHtml}
+          </div>
+        `;
+      } else if (q.type === "tf") {
+        const tfHtml = (q.tf_statements || []).map((t, tIdx) => `
+          <div class="mcq-choice-row" style="margin-bottom: 0.4rem;">
+            <select class="form-control q-tf-correct" data-tf-idx="${tIdx}" style="width: 90px; padding: 0.2rem 0.4rem; font-size: 0.75rem;">
+              <option value="true" ${t.is_correct ? 'selected' : ''}>DOĞRU</option>
+              <option value="false" ${!t.is_correct ? 'selected' : ''}>YANLIŞ</option>
+            </select>
+            <input type="text" class="form-control q-tf-text" data-tf-idx="${tIdx}" value="${escapeHtml(t.statement || '')}" placeholder="Önerme ifadesi...">
+            <button class="btn btn-sm btn-icon btn-remove-tf" data-tf-idx="${tIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+          </div>
+        `).join("");
+
+        typeDetailsHtml = `
+          <div style="margin-top: 0.6rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+              <span class="form-label" style="margin-bottom: 0;">Doğru / Yanlış Önermeleri:</span>
+              <button class="btn btn-sm btn-add-tf"><i class="fa-solid fa-plus"></i> Önerme Ekle</button>
+            </div>
+            ${tfHtml}
+          </div>
+        `;
+      } else if (q.type === "code") {
+        typeDetailsHtml = `
+          <div class="form-group" style="margin-top: 0.6rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+              <label class="form-label" style="margin-bottom: 0;">Kod Bloğu:</label>
+              <select class="form-control q-code-lang" style="width: 110px; padding: 0.2rem 0.4rem; font-size: 0.75rem;">
+                <option value="python" ${q.code_language === 'python' ? 'selected' : ''}>Python</option>
+                <option value="cpp" ${q.code_language === 'cpp' ? 'selected' : ''}>C++</option>
+                <option value="java" ${q.code_language === 'java' ? 'selected' : ''}>Java</option>
+                <option value="sql" ${q.code_language === 'sql' ? 'selected' : ''}>SQL</option>
+              </select>
+            </div>
+            <textarea class="form-control q-code-snippet" style="font-family: var(--font-mono); font-size: 0.8rem; min-height: 80px;" placeholder="Kod bloğunu buraya girin...">${escapeHtml(q.code_snippet || '')}</textarea>
+          </div>
+        `;
+      } else if (q.type === "multipart") {
+        const subpartsHtml = (q.subparts || []).map((sub, sIdx) => `
+          <div class="subpart-item">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
+              <span style="font-weight: bold; font-size: 0.8rem;">(${sub.label}) Alt Soru:</span>
+              <div style="display: flex; align-items: center; gap: 0.4rem;">
+                <input type="number" class="form-control q-sub-points" data-sub-idx="${sIdx}" value="${sub.points}" style="width: 50px; text-align: center; font-size: 0.75rem; padding: 0.2rem;">
+                <span style="font-size: 0.75rem; color: var(--text-muted);">Puan</span>
+                <button class="btn btn-sm btn-icon btn-remove-subpart" data-sub-idx="${sIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+              </div>
+            </div>
+            <textarea class="form-control q-sub-prompt" data-sub-idx="${sIdx}" rows="2" style="font-size: 0.8rem;" placeholder="Alt soru metni...">${escapeHtml(sub.prompt || '')}</textarea>
+            <div style="margin-top: 0.3rem;">
+              <label class="form-label" style="font-size: 0.7rem;">Cevap Kutusu: <strong>${sub.box_height_cm || 4.0} cm</strong></label>
+              <input type="range" class="form-control q-sub-height" data-sub-idx="${sIdx}" min="2" max="10" step="0.5" value="${sub.box_height_cm || 4.0}">
+            </div>
+            <div style="margin-top: 0.4rem; border-top: 1px dashed var(--border-color); padding-top: 0.35rem;">
+              <div style="font-size: 0.75rem; font-weight: 600; color: #003399; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 4px;">
+                <i class="fa-solid fa-lightbulb"></i> (${sub.label}) Çözüm:
+              </div>
+              <textarea class="form-control q-sub-solution" data-sub-idx="${sIdx}" rows="2" style="font-size: 0.8rem;" placeholder="(${sub.label}) alt sorusu için model çözüm...">${escapeHtml(sub.solution || '')}</textarea>
+            </div>
+          </div>
+        `).join("");
+
+        typeDetailsHtml = `
+          <div style="margin-top: 0.6rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+              <span class="form-label" style="margin-bottom: 0;">Alt Sorular:</span>
+              <button class="btn btn-sm btn-add-subpart"><i class="fa-solid fa-plus"></i> Alt Soru Ekle</button>
+            </div>
+            ${subpartsHtml}
+          </div>
+        `;
+      }
+
+      const isMultipart = q.type === "multipart";
+      if (isMultipart && Array.isArray(q.subparts)) {
+        q.points = q.subparts.reduce((sum, sp) => sum + (parseInt(sp.points) || 0), 0);
+      }
+
+      card.innerHTML = `
+        <div class="q-card-header">
+          <div class="q-card-title-group">
+            <span class="q-num-badge">Soru ${qNum}</span>
+            <span class="q-type-badge">${q.type}</span>
+            <div style="display: flex; align-items: center; gap: 0.25rem;">
+              <input type="number" class="q-points-input" min="0" max="100" value="${q.points}" ${isMultipart ? 'readonly title="Toplam puan alt soruların toplamından otomatik hesaplanır" style="background-color: var(--bg-tertiary); cursor: not-allowed; opacity: 0.85;"' : ''}>
+              <span style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted);">Puan</span>
+            </div>
+          </div>
+          <div class="q-card-actions">
+            <button class="btn btn-sm btn-icon btn-move-up" title="Yukarı Taşı" ${index === 0 ? 'disabled' : ''}>
+              <i class="fa-solid fa-arrow-up"></i>
+            </button>
+            <button class="btn btn-sm btn-icon btn-move-down" title="Aşağı Taşı" ${index === examData.questions.length - 1 ? 'disabled' : ''}>
+              <i class="fa-solid fa-arrow-down"></i>
+            </button>
+            <button class="btn btn-sm btn-icon btn-duplicate" title="Soruyu Çoğalt">
+              <i class="fa-regular fa-copy"></i>
+            </button>
+            <button class="btn btn-sm btn-icon btn-delete" title="Soruyu Sil">
+              <i class="fa-solid fa-trash-can text-danger"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-bottom: 0.4rem;">
+          <label class="form-label">Soru Metni:</label>
+          <textarea class="q-textarea q-prompt-input" placeholder="Soru metnini girin (LaTeX $..$ destekli)...">${escapeHtml(q.prompt || '')}</textarea>
+        </div>
+
+        <!-- Question Image / Figure Section -->
+        <div style="margin-bottom: 0.6rem;">
+          <button type="button" class="btn btn-sm btn-toggle-image" style="padding: 0.2rem 0.55rem; font-size: 0.75rem; display: inline-flex; align-items: center; gap: 5px; ${q.image_url || q.image_path ? 'color: var(--primary); font-weight: 600;' : ''}">
+            <i class="fa-solid fa-image"></i> ${q.image_url || q.image_path ? 'Görsel / Şekil Ayarları' : 'Şekil / Görsel Ekle'}
+          </button>
+        </div>
+
+        <div class="q-image-section" style="${q.image_url || q.image_path ? 'display: block;' : 'display: none;'} margin-bottom: 0.75rem; padding: 0.65rem; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1px dashed var(--border-color);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+            <span style="font-size: 0.76rem; font-weight: 700; display: flex; align-items: center; gap: 5px;">
+              <i class="fa-solid fa-image text-primary"></i> Soru Görseli / Şekil:
+            </span>
+            <button type="button" class="btn btn-sm btn-icon btn-remove-image" title="Görseli Kaldır" style="width: 24px; height: 24px;"><i class="fa-solid fa-xmark text-danger"></i></button>
+          </div>
+          <div style="display: flex; gap: 0.65rem; align-items: flex-start; flex-wrap: wrap;">
+            <div style="width: 75px; height: 55px; background: #fff; border: 1px solid var(--border-color); border-radius: var(--radius-sm); overflow: hidden; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+              ${q.image_url || q.image_path ? `<img src="${escapeHtml(q.image_url || q.image_path)}" class="q-img-preview" style="max-width: 100%; max-height: 100%; object-fit: contain;">` : `<i class="fa-regular fa-image text-muted" style="font-size: 1.2rem;"></i>`}
+            </div>
+            <div style="flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 0.35rem;">
+              <div style="display: flex; gap: 0.4rem; align-items: center;">
+                <label class="btn btn-sm" style="margin-bottom: 0; cursor: pointer; padding: 0.2rem 0.5rem; font-size: 0.75rem; white-space: nowrap;">
+                  <i class="fa-solid fa-upload"></i> Görsel Seç...
+                  <input type="file" class="q-image-file-input" accept="image/*" style="display: none;">
+                </label>
+                <input type="text" class="form-control q-image-path-input" placeholder="LaTeX dosya adı (örn: sekil.png)" value="${escapeHtml(q.image_path || '')}" style="font-size: 0.75rem; padding: 0.2rem 0.45rem;">
+              </div>
+              <div style="display: flex; gap: 0.4rem; align-items: center;">
+                <span style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap;">Genişlik: <strong class="q-img-width-label">${q.image_width_cm || 6.0} cm</strong></span>
+                <input type="range" class="form-control q-image-width-range" min="2" max="16" step="0.5" value="${q.image_width_cm || 6.0}" style="flex: 1; height: 16px;">
+              </div>
+              <div style="display: flex; gap: 0.4rem; align-items: center;">
+                <span style="font-size: 0.72rem; color: var(--text-muted); white-space: nowrap;"><i class="fa-solid fa-arrows-up-down-left-right"></i> Konum:</span>
+                <select class="form-control q-image-position-select" style="font-size: 0.75rem; padding: 0.2rem 0.45rem; flex: 1;">
+                  <option value="bottom" ${(q.image_position || 'bottom') === 'bottom' ? 'selected' : ''}>Alt (Metnin altında)</option>
+                  <option value="top" ${(q.image_position || 'bottom') === 'top' ? 'selected' : ''}>Üst (Metnin üstünde)</option>
+                  <option value="right" ${(q.image_position || 'bottom') === 'right' ? 'selected' : ''}>Sağ (Metin solda, görsel sağda)</option>
+                  <option value="left" ${(q.image_position || 'bottom') === 'left' ? 'selected' : ''}>Sol (Görsel solda, metin sağda)</option>
+                </select>
+              </div>
+              <input type="text" class="form-control q-image-caption-input" placeholder="Şekil başlığı / Caption (isteğe bağlı)..." value="${escapeHtml(q.image_caption || '')}" style="font-size: 0.75rem; padding: 0.2rem 0.45rem;">
+            </div>
+          </div>
+        </div>
+
+        ${typeDetailsHtml}
+
+        ${q.type !== 'multipart' ? `
+        <div class="q-solution-area">
+          <div class="solution-badge">
+            <i class="fa-solid fa-lightbulb"></i> Çözüm:
+          </div>
+          <textarea class="q-textarea q-solution-input" style="min-height: 50px;" placeholder="Bu sorunun çözümü veya puanlama rubriği...">${escapeHtml(q.solution || '')}</textarea>
+        </div>
+        ` : ''}
+
+        <div style="margin-top: 0.6rem; display: flex; align-items: center; justify-content: flex-end; gap: 0.5rem;">
+          <label style="font-size: 0.75rem; font-weight: 600; display: flex; align-items: center; gap: 0.35rem; cursor: pointer; color: var(--text-muted);">
+            <input type="checkbox" class="q-pagebreak-toggle" ${q.page_break_after ? 'checked' : ''}>
+            <span>Sonrasında Yeni Sayfaya Geç (\\newpage)</span>
+          </label>
+        </div>
+      `;
+
+      // Attach Card Input Listeners
+      const promptInput = card.querySelector(".q-prompt-input");
+      promptInput.addEventListener("input", (e) => {
+        q.prompt = e.target.value;
+        renderLivePreview();
+      });
+
+      // Image Listeners
+      const btnToggleImg = card.querySelector(".btn-toggle-image");
+      const imgSection = card.querySelector(".q-image-section");
+      const imgFileInput = card.querySelector(".q-image-file-input");
+      const imgPathInput = card.querySelector(".q-image-path-input");
+      const imgWidthRange = card.querySelector(".q-image-width-range");
+      const imgWidthLabel = card.querySelector(".q-img-width-label");
+      const imgPosSelect = card.querySelector(".q-image-position-select");
+      const imgCaptionInput = card.querySelector(".q-image-caption-input");
+      const btnRemoveImg = card.querySelector(".btn-remove-image");
+
+      if (btnToggleImg && imgSection) {
+        btnToggleImg.addEventListener("click", () => {
+          const isHidden = imgSection.style.display === "none";
+          imgSection.style.display = isHidden ? "block" : "none";
+          if (isHidden && !q.image_width_cm) {
+            q.image_width_cm = 6.0;
+          }
+        });
+      }
+
+      if (imgFileInput) {
+        imgFileInput.addEventListener("change", (e) => {
+          const file = e.target.files && e.target.files[0];
+          if (file) {
+            const reader = new FileReader();
+            reader.onload = (re) => {
+              q.image_url = re.target.result;
+              if (!q.image_path) {
+                q.image_path = file.name;
+                if (imgPathInput) imgPathInput.value = file.name;
+              }
+              if (!q.image_width_cm) q.image_width_cm = 6.0;
+              renderQuestionCards();
+              renderLivePreview();
+            };
+            reader.readAsDataURL(file);
+          }
+        });
+      }
+
+      if (imgPathInput) {
+        imgPathInput.addEventListener("input", (e) => {
+          q.image_path = e.target.value.trim();
+          renderLivePreview();
+        });
+      }
+
+      if (imgWidthRange) {
+        imgWidthRange.addEventListener("input", (e) => {
+          q.image_width_cm = parseFloat(e.target.value) || 6.0;
+          if (imgWidthLabel) imgWidthLabel.textContent = `${q.image_width_cm} cm`;
+          renderLivePreview();
+        });
+      }
+
+      if (imgPosSelect) {
+        imgPosSelect.addEventListener("change", (e) => {
+          q.image_position = e.target.value;
+          renderLivePreview();
+        });
+      }
+
+      if (imgCaptionInput) {
+        imgCaptionInput.addEventListener("input", (e) => {
+          q.image_caption = e.target.value;
+          renderLivePreview();
+        });
+      }
+
+      if (btnRemoveImg) {
+        btnRemoveImg.addEventListener("click", () => {
+          q.image_url = "";
+          q.image_path = "";
+          q.image_caption = "";
+          q.image_position = "bottom";
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      }
+
+      const pointsInput = card.querySelector(".q-points-input");
+      if (pointsInput) {
+        pointsInput.addEventListener("input", (e) => {
+          if (q.type !== "multipart") {
+            q.points = parseInt(e.target.value) || 0;
+            updateTotalScore();
+            renderLivePreview();
+          }
+        });
+      }
+
+      const solutionInput = card.querySelector(".q-solution-input");
+      if (solutionInput) {
+        solutionInput.addEventListener("input", (e) => {
+          q.solution = e.target.value;
+          if (showSolutions) renderLivePreview();
+        });
+      }
+
+      const pageBreakToggle = card.querySelector(".q-pagebreak-toggle");
+      pageBreakToggle.addEventListener("change", (e) => {
+        q.page_break_after = e.target.checked;
+        renderLivePreview();
+      });
+
+      // Box Height Slider
+      const heightRange = card.querySelector(".q-box-height-range");
+      if (heightRange) {
+        heightRange.addEventListener("input", (e) => {
+          q.box_height_cm = parseFloat(e.target.value);
+          card.querySelector("label strong").textContent = `${q.box_height_cm} cm`;
+          renderLivePreview();
+        });
+      }
+
+      // Line count slider
+      const lineRange = card.querySelector(".q-line-count-range");
+      if (lineRange) {
+        lineRange.addEventListener("input", (e) => {
+          q.line_count = parseInt(e.target.value);
+          card.querySelector("label strong").textContent = `${q.line_count}`;
+          renderLivePreview();
+        });
+      }
+
+      // MCQ Listeners
+      const choiceFmtSelect = card.querySelector(".q-choice-format");
+      if (choiceFmtSelect) {
+        choiceFmtSelect.addEventListener("change", (e) => {
+          q.choice_format = e.target.value;
+          card.querySelectorAll(".mcq-choice-badge").forEach((badge, cIdx) => {
+            badge.textContent = formatChoiceLabel(cIdx, q.choice_format);
+          });
+          renderLivePreview();
+        });
+      }
+
+      card.querySelectorAll(".q-choice-text").forEach(cInput => {
+        cInput.addEventListener("input", (e) => {
+          const cIdx = parseInt(e.target.getAttribute("data-choice-idx"));
+          if (q.choices && q.choices[cIdx]) {
+            q.choices[cIdx].text = e.target.value;
+            renderLivePreview();
+          }
+        });
+      });
+
+      card.querySelectorAll("input[type='radio'][name^='mcq_correct']").forEach(r => {
+        r.addEventListener("change", (e) => {
+          const cIdx = parseInt(e.target.getAttribute("data-choice-idx"));
+          if (q.choices) {
+            q.choices.forEach((c, idx) => c.is_correct = (idx === cIdx));
+            renderLivePreview();
+          }
+        });
+      });
+
+      const btnAddChoice = card.querySelector(".btn-add-choice");
+      if (btnAddChoice) {
+        btnAddChoice.addEventListener("click", () => {
+          q.choices = q.choices || [];
+          q.choices.push({ text: "", is_correct: false });
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      }
+
+      card.querySelectorAll(".btn-remove-choice").forEach(b => {
+        b.addEventListener("click", (e) => {
+          const cIdx = parseInt(b.getAttribute("data-choice-idx"));
+          if (q.choices && q.choices.length > cIdx) {
+            q.choices.splice(cIdx, 1);
+            renderQuestionCards();
+            renderLivePreview();
+          }
+        });
+      });
+
+      // TF Listeners
+      card.querySelectorAll(".q-tf-text").forEach(tInput => {
+        tInput.addEventListener("input", (e) => {
+          const tIdx = parseInt(e.target.getAttribute("data-tf-idx"));
+          q.tf_statements[tIdx].statement = e.target.value;
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-tf-correct").forEach(tSelect => {
+        tSelect.addEventListener("change", (e) => {
+          const tIdx = parseInt(e.target.getAttribute("data-tf-idx"));
+          q.tf_statements[tIdx].is_correct = (e.target.value === "true");
+          renderLivePreview();
+        });
+      });
+
+      const btnAddTf = card.querySelector(".btn-add-tf");
+      if (btnAddTf) {
+        btnAddTf.addEventListener("click", () => {
+          q.tf_statements = q.tf_statements || [];
+          q.tf_statements.push({ statement: "", is_correct: true });
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      }
+
+      card.querySelectorAll(".btn-remove-tf").forEach(b => {
+        b.addEventListener("click", (e) => {
+          const tIdx = parseInt(b.getAttribute("data-tf-idx"));
+          q.tf_statements.splice(tIdx, 1);
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
+      // Code Snippet Listeners
+      const codeSnippetInput = card.querySelector(".q-code-snippet");
+      if (codeSnippetInput) {
+        codeSnippetInput.addEventListener("input", (e) => {
+          q.code_snippet = e.target.value;
+          renderLivePreview();
+        });
+      }
+
+      const codeLangSelect = card.querySelector(".q-code-lang");
+      if (codeLangSelect) {
+        codeLangSelect.addEventListener("change", (e) => {
+          q.code_language = e.target.value;
+          renderLivePreview();
+        });
+      }
+
+      // Multipart Listeners
+      card.querySelectorAll(".q-sub-prompt").forEach(sp => {
+        sp.addEventListener("input", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].prompt = e.target.value;
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-points").forEach(sp => {
+        sp.addEventListener("input", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].points = parseInt(e.target.value) || 0;
+          if (q.type === "multipart") {
+            q.points = q.subparts.reduce((sum, sub) => sum + (parseInt(sub.points) || 0), 0);
+            const ptsInput = card.querySelector(".q-points-input");
+            if (ptsInput) ptsInput.value = q.points;
+          }
+          updateTotalScore();
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-height").forEach(sp => {
+        sp.addEventListener("input", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].box_height_cm = parseFloat(e.target.value);
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-solution").forEach(sp => {
+        sp.addEventListener("input", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].solution = e.target.value;
+          if (showSolutions) renderLivePreview();
+        });
+      });
+
+      const btnAddSubpart = card.querySelector(".btn-add-subpart");
+      if (btnAddSubpart) {
+        btnAddSubpart.addEventListener("click", () => {
+          q.subparts = q.subparts || [];
+          const labels = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
+          const nextLabel = labels[q.subparts.length] || `part_${q.subparts.length + 1}`;
+          q.subparts.push({
+            label: nextLabel,
+            points: 5,
+            prompt: "",
+            box_height_cm: 4.0,
+            solution: ""
+          });
+          if (q.type === "multipart") {
+            q.points = q.subparts.reduce((sum, sub) => sum + (parseInt(sub.points) || 0), 0);
+          }
+          renderQuestionCards();
+          updateTotalScore();
+          renderLivePreview();
+        });
+      }
+
+      card.querySelectorAll(".btn-remove-subpart").forEach(b => {
+        b.addEventListener("click", () => {
+          const sIdx = parseInt(b.getAttribute("data-sub-idx"));
+          q.subparts.splice(sIdx, 1);
+          if (q.type === "multipart") {
+            q.points = q.subparts.reduce((sum, sub) => sum + (parseInt(sub.points) || 0), 0);
+          }
+          renderQuestionCards();
+          updateTotalScore();
+          renderLivePreview();
+        });
+      });
+
+      // Move / Duplicate / Delete Card Actions
+      card.querySelector(".btn-move-up").addEventListener("click", () => {
+        if (index > 0) {
+          const temp = examData.questions[index];
+          examData.questions[index] = examData.questions[index - 1];
+          examData.questions[index - 1] = temp;
+          renderQuestionCards();
+          renderLivePreview();
+        }
+      });
+
+      card.querySelector(".btn-move-down").addEventListener("click", () => {
+        if (index < examData.questions.length - 1) {
+          const temp = examData.questions[index];
+          examData.questions[index] = examData.questions[index + 1];
+          examData.questions[index + 1] = temp;
+          renderQuestionCards();
+          renderLivePreview();
+        }
+      });
+
+      card.querySelector(".btn-duplicate").addEventListener("click", () => {
+        const copy = JSON.parse(JSON.stringify(q));
+        copy.id = "q_" + Date.now();
+        examData.questions.splice(index + 1, 0, copy);
+        renderQuestionCards();
+        updateTotalScore();
+        renderLivePreview();
+      });
+
+      card.querySelector(".btn-delete").addEventListener("click", () => {
+        if (confirm(`Soru ${qNum}'i silmek istediğinizden emin misiniz?`)) {
+          examData.questions.splice(index, 1);
+          renderQuestionCards();
+          updateTotalScore();
+          renderLivePreview();
+        }
+      });
+
+      questionsContainer.appendChild(card);
+    });
+  }
+
+  // --- Helper to Build Authentic Paper Pages Fragment ---
+  function buildExamPaperFragment(targetExamData, isSolutions) {
+    const fragment = document.createDocumentFragment();
+    const meta = (targetExamData && targetExamData.metadata) || {};
+    const questions = (targetExamData && targetExamData.questions) || [];
+
+    questions.forEach(q => {
+      if (q.type === "multipart" && Array.isArray(q.subparts) && q.subparts.length > 0) {
+        q.points = q.subparts.reduce((sum, sp) => sum + (parseInt(sp.points) || 0), 0);
+      }
+    });
+    const totalPts = questions.reduce((acc, q) => acc + (parseInt(q.points) || 0), 0);
+
+    // Group questions into simulated pages based on `page_break_after`
+    const pages = [];
+    let currentPage = [];
+
+    questions.forEach((q, idx) => {
+      currentPage.push({ question: q, index: idx });
+      if (q.page_break_after || idx === questions.length - 1) {
+        pages.push([...currentPage]);
+        currentPage = [];
+      }
+    });
+
+    if (pages.length === 0) {
+      pages.push([]);
+    }
+
+    const totalPageCount = pages.length;
+
+    pages.forEach((pageQuestions, pageIdx) => {
+      const pageNum = pageIdx + 1;
+      
+      const wrapperDiv = document.createElement("div");
+      wrapperDiv.className = "paper-page-wrapper";
+
+      const pageDiv = document.createElement("div");
+      pageDiv.className = "paper-page";
+
+      // Prepare metadata strings without fallback placeholders
+      const inst = escapeHtml(meta.institution || "");
+      const dept = escapeHtml(meta.department || "");
+      const instDept = [inst, dept].filter(Boolean).join(" — ");
+
+      const courseCode = escapeHtml(meta.course_code || "");
+      const courseName = escapeHtml(meta.course_name || "");
+      const courseCodeName = [courseCode, courseName].filter(Boolean).join(" ");
+
+      const bookletVer = escapeHtml(meta.booklet_version || "");
+      const term = escapeHtml(meta.term || "");
+      const examType = escapeHtml(meta.exam_type || "");
+      const duration = escapeHtml(meta.duration || "");
+      const date = escapeHtml(meta.date || "");
+      const instructors = escapeHtml(meta.instructors || "");
+
+      // Header for Page 1 vs Page 2+
+      let headerHtml = "";
+      if (pageNum === 1) {
+        // Dynamic Points Table Columns
+        const qCols = questions.map((_, i) => `<th>${i + 1}</th>`).join("");
+        const ptCols = questions.map(q => `<td class="paper-grades-pt-cell">/ ${q.points || 0}</td>`).join("");
+
+        const isLogoVisible = meta.show_logo !== false;
+        const isBookletVisible = meta.show_booklet_version !== false;
+
+        let logoCellHtml = "";
+        if (isLogoVisible) {
+          let logoSrc = meta.logo_url || meta.logo_path || "assets/logo.jpg";
+          if (!logoSrc.startsWith("data:") && !logoSrc.startsWith("http") && !logoSrc.startsWith("assets/")) {
+            logoSrc = "assets/" + logoSrc;
+          }
+          logoCellHtml = `
+            <td class="paper-logo-cell" rowspan="2">
+              <img src="${escapeHtml(logoSrc)}" alt="Logo" class="paper-logo-img">
+            </td>
+          `;
+        }
+
+        let bookletCellHtml = "";
+        if (isBookletVisible) {
+          bookletCellHtml = `
+            <td class="paper-booklet-box" rowspan="2">
+              ${bookletVer || '&nbsp;'}
+            </td>
+          `;
+        }
+
+        let colCount = 1;
+        if (isLogoVisible) colCount++;
+        if (isBookletVisible) colCount++;
+
+        headerHtml = `
+          <!-- Page 1 ITU Official Header -->
+          <table class="paper-header-table">
+            <tr>
+              ${logoCellHtml}
+              <td>
+                <div class="paper-title-dept">${instDept || '&nbsp;'}</div>
+                <div class="paper-course-code">${courseCodeName || '&nbsp;'}</div>
+              </td>
+              ${bookletCellHtml}
+            </tr>
+            <tr>
+              <td class="paper-meta-row">
+                <div class="paper-meta-split">
+                  <span class="paper-meta-item">${term || '&nbsp;'}</span>
+                  <span class="paper-meta-divider"></span>
+                  <span class="paper-meta-item">${examType || '&nbsp;'}</span>
+                  <span class="paper-meta-divider"></span>
+                  <span class="paper-meta-item">${duration || '&nbsp;'}</span>
+                  <span class="paper-meta-divider"></span>
+                  <span class="paper-meta-item">${date || '&nbsp;'}</span>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="${colCount}" class="paper-meta-row" style="border-top: 1px solid #000;">
+                <strong>Professor(s):</strong> ${instructors}
+              </td>
+            </tr>
+          </table>
+
+          <!-- Student Name / ID / Signature Box -->
+          <table class="paper-student-table">
+            <tr>
+              <td style="width: 45%;"><strong>Name:</strong></td>
+              <td style="width: 25%;"><strong>ID:</strong></td>
+              <td style="width: 30%;"><strong>Signature:</strong></td>
+            </tr>
+          </table>
+
+          <!-- Dynamic Points Table -->
+          <table class="paper-grades-table">
+            <tr>
+              <th class="paper-grades-label">Question</th>
+              ${qCols}
+              <th>Total</th>
+            </tr>
+            <tr>
+              <td class="paper-grades-label" style="font-weight: bold;">Point</td>
+              ${ptCols}
+              <td class="paper-grades-pt-cell" style="font-weight: bold;">/ ${totalPts}</td>
+            </tr>
+          </table>
+
+          ${meta.show_instructions && meta.instructions && meta.instructions.length > 0 ? `
+            <!-- Exam Instructions Box -->
+            <div class="paper-instructions-box">
+              <div class="paper-instructions-title">Instructions:</div>
+              <ul class="paper-instructions-list">
+                ${meta.instructions.filter(l => l.trim().length > 0).map(l => `<li>${escapeHtml(l.trim())}</li>`).join("")}
+              </ul>
+            </div>
+          ` : ''}
+        `;
+      } else {
+        // Page 2+ Subsequent Header with Student Bar
+        headerHtml = `
+          <div class="paper-subsequent-header">
+            <div class="paper-sub-inst-title">${instDept || '&nbsp;'}</div>
+            <table class="paper-student-table">
+              <tr>
+                <td style="width: 45%;"><strong>Name:</strong></td>
+                <td style="width: 25%;"><strong>ID:</strong></td>
+                <td style="width: 30%;"><strong>Signature:</strong></td>
+              </tr>
+            </table>
+          </div>
+        `;
+      }
+
+      // Questions on this page
+      const questionsHtml = pageQuestions.map(({ question: q, index: qIdx }) => {
+        const qNum = qIdx + 1;
+        let bodyHtml = "";
+
+        if (q.type === "box") {
+          const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
+          bodyHtml = `
+            <div class="paper-q-box" style="height: ${hCm * 10}mm;">
+              ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+            </div>
+          `;
+        } else if (q.type === "lines") {
+          const count = parseInt(q.line_count) || 6;
+          const lines = Array(count).fill('<div class="paper-line"></div>').join("");
+          bodyHtml = `
+            <div class="paper-q-lines">
+              ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+              ${lines}
+            </div>
+          `;
+        } else if (q.type === "dotted") {
+          const count = parseInt(q.line_count) || 6;
+          const lines = Array(count).fill('<div class="paper-dotted-line"></div>').join("");
+          bodyHtml = `
+            <div class="paper-q-lines">
+              ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+              ${lines}
+            </div>
+          `;
+        } else if (q.type === "grid") {
+          const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
+          bodyHtml = `
+            <div class="paper-grid-box" style="height: ${hCm * 10}mm;">
+              ${isSolutions && q.solution ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+            </div>
+          `;
+        } else if (q.type === "mcq") {
+          const choiceFmt = q.choice_format || "(A)";
+          const choices = (q.choices || []).map((c, cIdx) => {
+            let lbl = formatChoiceLabel(cIdx, choiceFmt);
+            if (lbl.startsWith("[ ]")) {
+              const rem = lbl.substring(3).trim();
+              lbl = `<span style="font-family: monospace; font-weight: bold; margin-right: 4px;">[&nbsp;&nbsp;&nbsp;]</span>` + (rem ? escapeHtml(rem) : "");
+            }
+            const isCorrect = isSolutions && c.is_correct;
+            return `
+              <div style="margin: 5px 0; ${isCorrect ? 'font-weight: bold; color: #003399;' : ''}">
+                ${lbl} ${escapeHtml(c.text)} ${isCorrect ? '<span style="color:#003399; margin-left: 4px;">[✓]</span>' : ''}
+              </div>
+            `;
+          }).join("");
+          bodyHtml = `
+            <div style="margin-left: 8px;">${choices}</div>
+            ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+          `;
+        } else if (q.type === "tf") {
+          const rows = (q.tf_statements || []).map(s => {
+            let ans = "";
+            if (isSolutions) {
+              ans = `<strong style="color: #003399;">[${s.is_correct ? 'TRUE' : 'FALSE'}]</strong> `;
+            }
+            return `
+              <div style="margin: 6px 0;">
+                <span style="font-family: monospace; font-weight: bold; margin-right: 8px;">[&nbsp;&nbsp;&nbsp;]</span>
+                ${ans}${escapeHtml(s.statement)}
+              </div>
+            `;
+          }).join("");
+          bodyHtml = `
+            <div style="margin-left: 4px;">${rows}</div>
+            ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+          `;
+        } else if (q.type === "multipart") {
+          const subparts = (q.subparts || []).map(sub => {
+            const hCm = Math.max(2.0, parseFloat(sub.box_height_cm) || 4.0);
+            return `
+              <div style="margin: 10px 0;">
+                <div><strong>(${sub.label})</strong> <strong>(${sub.points} pts.)</strong> ${escapeHtml(sub.prompt)}</div>
+                <div class="paper-q-box" style="height: ${hCm * 10}mm;">
+                  ${isSolutions && sub.solution ? `<div class="paper-solution-box"><strong>[Solution (${sub.label})]:</strong><br>${escapeHtml(sub.solution)}</div>` : ''}
+                </div>
+              </div>
+            `;
+          }).join("");
+          bodyHtml = `<div>${subparts}</div>`;
+        } else if (q.type === "code") {
+          const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
+          bodyHtml = `
+            <pre style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px; font-family: monospace; font-size: 9pt; margin: 6px 0;">${escapeHtml(q.code_snippet || '')}</pre>
+            <div class="paper-q-box" style="height: ${hCm * 10}mm;">
+              ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+            </div>
+          `;
+        }
+
+        let imageHtml = "";
+        const imgSrc = q.image_url || q.image_path;
+        const imgPos = (q.image_position || "bottom").toLowerCase();
+
+        if (imgSrc) {
+          const widthCm = Math.max(1.0, Math.min(18.0, parseFloat(q.image_width_cm) || 6.0));
+          const captionHtml = q.image_caption ? `<div class="paper-q-image-caption">${escapeHtml(q.image_caption)}</div>` : "";
+          imageHtml = `
+            <div class="paper-q-image-block">
+              <img src="${escapeHtml(imgSrc)}" alt="Figure" class="paper-q-image" style="max-width: ${widthCm}cm; max-height: 12cm;">
+              ${captionHtml}
+            </div>
+          `;
+        }
+
+        if (imgSrc && (imgPos === "left" || imgPos === "right")) {
+          const sideWidthCm = Math.min(9.0, Math.max(2.0, parseFloat(q.image_width_cm) || 6.0));
+          const captionHtml = q.image_caption ? `<div class="paper-q-image-caption">${escapeHtml(q.image_caption)}</div>` : "";
+          const sideImgHtml = `
+            <div class="paper-q-image-block" style="width: ${sideWidthCm}cm; max-width: 48%; flex-shrink: 0; margin: 0; text-align: center;">
+              <img src="${escapeHtml(imgSrc)}" alt="Figure" class="paper-q-image" style="max-width: 100%; max-height: 10cm;">
+              ${captionHtml}
+            </div>
+          `;
+          const textBlockHtml = `
+            <div style="flex: 1; min-width: 0;">
+              <strong>Question ${qNum}. (${q.points} pts.)</strong> ${escapeHtml(q.prompt)}
+            </div>
+          `;
+
+          const headerPromptHtml = imgPos === "right"
+            ? `<div style="display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px;">${textBlockHtml}${sideImgHtml}</div>`
+            : `<div style="display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px;">${sideImgHtml}${textBlockHtml}</div>`;
+
+          return `
+            <div class="paper-question">
+              ${headerPromptHtml}
+              ${bodyHtml}
+            </div>
+          `;
+        } else if (imgSrc && imgPos === "top") {
+          return `
+            <div class="paper-question">
+              <div class="paper-q-title" style="margin-bottom: 4px;">
+                <strong>Question ${qNum}. (${q.points} pts.)</strong>
+              </div>
+              ${imageHtml}
+              ${q.prompt ? `<div style="margin-bottom: 8px;">${escapeHtml(q.prompt)}</div>` : ''}
+              ${bodyHtml}
+            </div>
+          `;
+        } else {
+          // bottom (default)
+          return `
+            <div class="paper-question">
+              <div class="paper-q-title">
+                <strong>Question ${qNum}. (${q.points} pts.)</strong> ${escapeHtml(q.prompt)}
+              </div>
+              ${imageHtml}
+              ${bodyHtml}
+            </div>
+          `;
+        }
+      }).join("");
+
+      // Running Footer
+      const footerParts = [];
+      if (courseCodeName) footerParts.push(courseCodeName);
+      if (term) footerParts.push(term);
+      if (examType) footerParts.push(examType);
+      const footerLeft = footerParts.join(" / ");
+
+      const footerHtml = `
+        <div class="paper-footer">
+          <span>${footerLeft}</span>
+          <span>${pageNum}/${totalPageCount}</span>
+        </div>
+      `;
+
+      pageDiv.innerHTML = headerHtml + questionsHtml + footerHtml;
+      wrapperDiv.appendChild(pageDiv);
+      fragment.appendChild(wrapperDiv);
+    });
+
+    return fragment;
+  }
+
+  // --- Render Authentic Live Paper Preview (Simulated A4 with KaTeX) ---
+  function renderLivePreview() {
+    if (activeTab === "latex") {
+      updateLatexSource();
+      return;
+    }
+
+    paperPreviewTab.innerHTML = "";
+    const frag = buildExamPaperFragment(examData, showSolutions);
+    paperPreviewTab.appendChild(frag);
+
+    // Render KaTeX Math Formulas inside the paper
+    if (window.renderMathInElement) {
+      renderMathInElement(paperPreviewTab, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "$", right: "$", display: false },
+          { left: "\\(", right: "\\)", display: false },
+          { left: "\\[", right: "\\]", display: true }
+        ],
+        throwOnError: false
+      });
+    }
+
+    // Apply auto/manual zoom scaling after elements are populated
+    requestAnimationFrame(() => {
+      applyPaperZoom();
+    });
+  }
+
+  // --- Direct & Clean Exam Printing Helper ---
+  function printExamDirectly(examToPrint, isSol, filename) {
+    const prevTitle = document.title;
+    if (filename) document.title = filename;
+
+    let printFrame = document.getElementById("examPrintFrame");
+    if (!printFrame) {
+      printFrame = document.createElement("iframe");
+      printFrame.id = "examPrintFrame";
+      printFrame.style.position = "fixed";
+      printFrame.style.right = "0";
+      printFrame.style.bottom = "0";
+      printFrame.style.width = "0";
+      printFrame.style.height = "0";
+      printFrame.style.border = "0";
+      document.body.appendChild(printFrame);
+    }
+
+    const frameDoc = printFrame.contentDocument || printFrame.contentWindow.document;
+    frameDoc.open();
+    frameDoc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(filename || 'Exam')}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <link rel="stylesheet" href="css/style.css?v=29">
+  <style>
+    body { background: #ffffff !important; margin: 0; padding: 0; }
+    #paperPrintContainer { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
+    .paper-page-wrapper { margin: 0 !important; }
+    @page { size: A4 portrait; margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="paperPrintContainer"></div>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"><\/script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"><\/script>
+</body>
+</html>`);
+    frameDoc.close();
+
+    const targetDiv = frameDoc.getElementById("paperPrintContainer");
+    const pagesFrag = buildExamPaperFragment(examToPrint, isSol);
+    targetDiv.appendChild(pagesFrag);
+
+    const executePrint = () => {
+      if (printFrame.contentWindow && printFrame.contentWindow.renderMathInElement) {
+        printFrame.contentWindow.renderMathInElement(targetDiv, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\(", right: "\\)", display: false },
+            { left: "\\[", right: "\\]", display: true }
+          ],
+          throwOnError: false
+        });
+      }
+      setTimeout(() => {
+        try {
+          printFrame.contentWindow.focus();
+          printFrame.contentWindow.print();
+        } catch (err) {
+          // Fallback to main window print if iframe is restricted
+          console.warn("Iframe print fallback triggered:", err);
+          window.print();
+        }
+        setTimeout(() => {
+          document.title = prevTitle;
+        }, 1500);
+      }, 300);
+    };
+
+    if (frameDoc.readyState === "complete") {
+      setTimeout(executePrint, 150);
+    } else {
+      printFrame.onload = () => setTimeout(executePrint, 150);
+    }
+  }
+
+  // --- Combined Multi-Booklet Printing Helper ---
+  function printCombinedExams(examList, filename) {
+    const prevTitle = document.title;
+    if (filename) document.title = filename;
+
+    let printFrame = document.getElementById("examPrintFrame");
+    if (!printFrame) {
+      printFrame = document.createElement("iframe");
+      printFrame.id = "examPrintFrame";
+      printFrame.style.position = "fixed";
+      printFrame.style.right = "0";
+      printFrame.style.bottom = "0";
+      printFrame.style.width = "0";
+      printFrame.style.height = "0";
+      printFrame.style.border = "0";
+      document.body.appendChild(printFrame);
+    }
+
+    const frameDoc = printFrame.contentDocument || printFrame.contentWindow.document;
+    frameDoc.open();
+    frameDoc.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>${escapeHtml(filename || 'Exams_Bundle')}</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <link rel="stylesheet" href="css/style.css?v=29">
+  <style>
+    body { background: #ffffff !important; margin: 0; padding: 0; }
+    #paperPrintContainer { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
+    .paper-page-wrapper { margin: 0 !important; }
+    @page { size: A4 portrait; margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="paperPrintContainer"></div>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"><\/script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"><\/script>
+</body>
+</html>`);
+    frameDoc.close();
+
+    const targetDiv = frameDoc.getElementById("paperPrintContainer");
+    examList.forEach(({ exam, isSolution }) => {
+      const frag = buildExamPaperFragment(exam, isSolution);
+      targetDiv.appendChild(frag);
+    });
+
+    const executePrint = () => {
+      if (printFrame.contentWindow && printFrame.contentWindow.renderMathInElement) {
+        printFrame.contentWindow.renderMathInElement(targetDiv, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\(", right: "\\)", display: false },
+            { left: "\\[", right: "\\]", display: true }
+          ],
+          throwOnError: false
+        });
+      }
+      setTimeout(() => {
+        try {
+          printFrame.contentWindow.focus();
+          printFrame.contentWindow.print();
+        } catch (err) {
+          console.warn("Iframe print fallback triggered:", err);
+          window.print();
+        }
+        setTimeout(() => {
+          document.title = prevTitle;
+        }, 1500);
+      }, 300);
+    };
+
+    if (frameDoc.readyState === "complete") {
+      setTimeout(executePrint, 150);
+    } else {
+      printFrame.onload = () => setTimeout(executePrint, 150);
+    }
+  }
+
+  // --- Apply Responsive Auto-Fit & Zoom Scaling ---
+  function applyPaperZoom() {
+    if (!paperPreviewTab) return;
+
+    const containerWidth = paperPreviewTab.clientWidth;
+    if (containerWidth <= 0) return;
+
+    // Standard A4 width in px (210mm = ~794px at standard 96 DPI)
+    const naturalWidth = 794;
+
+    if (zoomMode === "auto") {
+      // 36px breathing margin for scrollbar and padding
+      const availableWidth = Math.max(200, containerWidth - 36);
+      currentScale = Math.min(1.0, availableWidth / naturalWidth);
+      currentScale = Math.round(currentScale * 100) / 100;
+      
+      if (zoomOptAuto) {
+        zoomOptAuto.textContent = `Sığdır (%${Math.round(currentScale * 100)})`;
+      }
+      if (zoomSelect) {
+        zoomSelect.value = "auto";
+        const customOpt = zoomSelect.querySelector("#zoomOptCustom");
+        if (customOpt) customOpt.style.display = "none";
+      }
+    } else {
+      currentScale = Math.round(currentScale * 100) / 100;
+      if (zoomSelect) {
+        const pct = Math.round(currentScale * 100);
+        const targetVal = currentScale.toFixed(2);
+
+        // Match against standard options
+        let matched = false;
+        for (let i = 0; i < zoomSelect.options.length; i++) {
+          const opt = zoomSelect.options[i];
+          if (opt.value !== "auto" && opt.id !== "zoomOptCustom") {
+            if (Math.round(parseFloat(opt.value) * 100) === pct) {
+              zoomSelect.value = opt.value;
+              matched = true;
+              break;
+            }
+          }
+        }
+
+        let customOpt = zoomSelect.querySelector("#zoomOptCustom");
+        if (!matched) {
+          if (!customOpt) {
+            customOpt = document.createElement("option");
+            customOpt.id = "zoomOptCustom";
+            zoomSelect.appendChild(customOpt);
+          }
+          customOpt.value = targetVal;
+          customOpt.textContent = `%${pct}`;
+          customOpt.style.display = "";
+          zoomSelect.value = targetVal;
+        } else if (customOpt) {
+          customOpt.style.display = "none";
+        }
+      }
+    }
+
+    const wrappers = paperPreviewTab.querySelectorAll(".paper-page-wrapper");
+    const scaledWidth = Math.ceil(naturalWidth * currentScale);
+    const pageMarginBottom = Math.max(28, Math.round(32 * currentScale));
+
+    // Pass 1: Measure unscaled natural heights accurately
+    const pageMeasurements = [];
+    wrappers.forEach(wrapper => {
+      const page = wrapper.querySelector(".paper-page");
+      if (page) {
+        page.style.transform = "none";
+        const naturalHeight = Math.max(1123, page.scrollHeight, page.offsetHeight);
+        pageMeasurements.push({ wrapper, page, naturalHeight });
+      }
+    });
+
+    // Pass 2: Apply transform, wrapper sizing, and constant visual spacing
+    pageMeasurements.forEach(({ wrapper, page, naturalHeight }) => {
+      const scaledHeight = Math.ceil(naturalHeight * currentScale);
+      page.style.transformOrigin = "top left";
+      page.style.transform = `scale(${currentScale})`;
+      wrapper.style.width = `${scaledWidth}px`;
+      wrapper.style.height = `${scaledHeight}px`;
+      wrapper.style.marginBottom = `${pageMarginBottom}px`;
+    });
+  }
+
+  // --- Update LaTeX Source View ---
+  function updateLatexSource() {
+    const examCopy = JSON.parse(JSON.stringify(examData));
+    examCopy.show_solutions = showSolutions;
+    const generator = new ClientLatexGenerator(examCopy);
+    const latex = generator.generate();
+    latexCodeDisplay.textContent = latex;
+  }
+
+  // --- Copy LaTeX Code to Clipboard ---
+  function copyLatexCode() {
+    const examCopy = JSON.parse(JSON.stringify(examData));
+    examCopy.show_solutions = showSolutions;
+    const generator = new ClientLatexGenerator(examCopy);
+    const latex = generator.generate();
+
+    navigator.clipboard.writeText(latex).then(() => {
+      btnCopyLatex.innerHTML = '<i class="fa-solid fa-check text-success"></i> Kopyalandı!';
+      setTimeout(() => {
+        btnCopyLatex.innerHTML = '<i class="fa-regular fa-copy"></i> Kopyala';
+      }, 2000);
+    });
+  }
+
+  // --- Download .tex File ---
+  function downloadLatexFile() {
+    const examCopy = JSON.parse(JSON.stringify(examData));
+    examCopy.show_solutions = showSolutions;
+    const generator = new ClientLatexGenerator(examCopy);
+    const latex = generator.generate();
+
+    const courseCode = (examData.metadata.course_code || 'Exam').replace(/\s+/g, '_');
+    const booklet = examData.metadata.booklet_version || 'A';
+    const solSuffix = showSolutions ? '_Solutions' : '';
+    const filename = `${courseCode}_Version_${booklet}${solSuffix}.tex`;
+
+    const blob = new Blob([latex], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // --- Export JSON Project ---
+  function exportProjectJson() {
+    const jsonStr = JSON.stringify(examData, null, 2);
+    const courseCode = (examData.metadata.course_code || 'Exam').replace(/\s+/g, '_');
+    const filename = `${courseCode}_project.json`;
+
+    const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // --- Import JSON Project ---
+  function importProjectJson(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const imported = JSON.parse(event.target.result);
+        if (imported.metadata && imported.questions) {
+          examData = imported;
+          syncMetadataInputs();
+          renderQuestionCards();
+          updateTotalScore();
+          renderLivePreview();
+          if (window.confetti) confetti();
+        } else {
+          alert("Geçersiz sınav JSON formatı.");
+        }
+      } catch (err) {
+        alert("JSON dosyası okunurken hata oluştu: " + err.message);
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = "";
+  }
+
+  // --- Randomizer Execution ---
+  function handleRandomizeExecution() {
+    const verNames = (document.getElementById("randVersionNames").value || "A, B")
+      .split(",")
+      .map(v => v.trim())
+      .filter(v => v.length > 0);
+    const shuffleQ = document.getElementById("randShuffleQ").checked;
+    const shuffleMCQ = document.getElementById("randShuffleMCQ").checked;
+
+    randomizerResultsList.innerHTML = "";
+    randomizerResultsArea.style.display = "block";
+    lastGeneratedBooklets = [];
+
+    const baseCourseCode = (examData.metadata.course_code || "Sinav").replace(/\s+/g, "_");
+
+    verNames.forEach((ver, verIdx) => {
+      const verExam = JSON.parse(JSON.stringify(examData));
+      verExam.metadata.booklet_version = ver;
+
+      if (shuffleQ && verExam.questions.length > 1 && verIdx > 0) {
+        verExam.questions.sort(() => Math.random() - 0.5);
+      }
+
+      if (shuffleMCQ) {
+        verExam.questions.forEach(q => {
+          if (q.type === "mcq" && q.choices && q.choices.length > 1 && verIdx > 0) {
+            q.choices.sort(() => Math.random() - 0.5);
+          }
+        });
+      }
+
+      // Generate Student Exam Copy & LaTeX
+      const stuExam = JSON.parse(JSON.stringify(verExam));
+      stuExam.show_solutions = false;
+      const stuTex = new ClientLatexGenerator(stuExam).generate();
+
+      // Generate Solution Exam Copy & LaTeX
+      const solExam = JSON.parse(JSON.stringify(verExam));
+      solExam.show_solutions = true;
+      const solTex = new ClientLatexGenerator(solExam).generate();
+
+      lastGeneratedBooklets.push({
+        ver,
+        stuExam,
+        solExam,
+        stuTex,
+        solTex
+      });
+
+      const totalPts = verExam.questions.reduce((sum, q) => sum + (Number(q.points) || 0), 0);
+
+      const item = document.createElement("div");
+      item.style.cssText = "background: var(--bg-subtle); padding: 0.85rem 1rem; border-radius: var(--radius-md); border: 1px solid var(--border-color); display: flex; flex-direction: column; gap: 0.65rem;";
+      item.innerHTML = `
+        <div style="display: flex; align-items: center; justify-content: space-between;">
+          <div style="display: flex; align-items: center; gap: 0.6rem;">
+            <span class="badge-version" style="font-size: 0.95rem; font-weight: 700; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; background: var(--itu-gold); color: #000; border-radius: 4px;">${escapeHtml(ver)}</span>
+            <div>
+              <div style="font-weight: 700; font-size: 0.9rem; color: var(--text-color);">Kitapçık ${escapeHtml(ver)}</div>
+              <div style="font-size: 0.75rem; color: var(--text-muted);">${verExam.questions.length} Soru • Toplam ${totalPts} Puan</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-sm btn-load-to-editor" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;" title="Bu kitapçık varyasyonunu ana düzenleyiciye yükle">
+            <i class="fa-solid fa-pen-to-square"></i> Editörde Aç
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; padding-top: 0.45rem; border-top: 1px solid var(--border-color);">
+          <!-- Student exam section -->
+          <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+            <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: var(--text-muted);"><i class="fa-solid fa-graduation-cap"></i> Sınav Kağıdı</span>
+            <div style="display: flex; gap: 0.35rem;">
+              <button type="button" class="btn btn-sm btn-primary btn-print-pdf-stu" style="flex: 1; justify-content: center; font-size: 0.75rem; padding: 0.3rem 0.5rem;" title="Kitapçık ${escapeHtml(ver)} sınav kağıdını PDF olarak indir / yazdır">
+                <i class="fa-solid fa-file-pdf"></i> PDF İndir
+              </button>
+              <button type="button" class="btn btn-sm btn-download-tex-stu" style="font-size: 0.75rem; padding: 0.3rem 0.5rem;" title="Kitapçık ${escapeHtml(ver)} LaTeX (.tex) kaynak dosyasını indir">
+                <i class="fa-solid fa-file-code"></i> .tex
+              </button>
+            </div>
+          </div>
+
+          <!-- Solution key section -->
+          <div style="display: flex; flex-direction: column; gap: 0.35rem;">
+            <span style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; color: #0284c7;"><i class="fa-solid fa-key"></i> Çözüm Anahtarı</span>
+            <div style="display: flex; gap: 0.35rem;">
+              <button type="button" class="btn btn-sm btn-print-pdf-sol" style="flex: 1; justify-content: center; font-size: 0.75rem; padding: 0.3rem 0.5rem; background: #0284c7; color: #fff; border-color: #0284c7;" title="Kitapçık ${escapeHtml(ver)} çözüm anahtarını PDF olarak indir / yazdır">
+                <i class="fa-solid fa-file-pdf"></i> PDF İndir
+              </button>
+              <button type="button" class="btn btn-sm btn-download-tex-sol" style="font-size: 0.75rem; padding: 0.3rem 0.5rem;" title="Kitapçık ${escapeHtml(ver)} çözüm anahtarı LaTeX (.tex) kaynak dosyasını indir">
+                <i class="fa-solid fa-file-code"></i> .tex
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      // Event handlers
+      item.querySelector(".btn-load-to-editor").addEventListener("click", () => {
+        examData = JSON.parse(JSON.stringify(stuExam));
+        syncMetadataInputs();
+        renderQuestionCards();
+        updateTotalScore();
+        renderLivePreview();
+        randomizerModal.classList.remove("is-open");
+        if (window.confetti) confetti();
+      });
+
+      item.querySelector(".btn-print-pdf-stu").addEventListener("click", () => {
+        printExamDirectly(stuExam, false, `${baseCourseCode}_Kitapcik_${ver}`);
+      });
+
+      item.querySelector(".btn-download-tex-stu").addEventListener("click", () => {
+        downloadStringAsFile(stuTex, `${baseCourseCode}_Kitapcik_${ver}.tex`);
+      });
+
+      item.querySelector(".btn-print-pdf-sol").addEventListener("click", () => {
+        printExamDirectly(solExam, true, `${baseCourseCode}_Kitapcik_${ver}_Cozumler`);
+      });
+
+      item.querySelector(".btn-download-tex-sol").addEventListener("click", () => {
+        downloadStringAsFile(solTex, `${baseCourseCode}_Kitapcik_${ver}_Cozumler.tex`);
+      });
+
+      randomizerResultsList.appendChild(item);
+    });
+
+    if (window.confetti) confetti();
+  }
+
+  function downloadStringAsFile(content, filename) {
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // --- Render Question Bank Modal ---
+  function renderQuestionBankModal() {
+    const bankContent = document.getElementById("questionBankContent");
+    bankContent.innerHTML = "";
+
+    QUESTION_BANK.forEach(cat => {
+      const catDiv = document.createElement("div");
+      catDiv.style.marginBottom = "1.25rem";
+      catDiv.innerHTML = `<h4 style="font-family: var(--font-heading); font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--itu-blue);"><i class="fa-solid fa-folder-open text-primary"></i> ${cat.category}</h4>`;
+
+      const listDiv = document.createElement("div");
+      listDiv.style.cssText = "display: flex; flex-direction: column; gap: 0.5rem;";
+
+      cat.items.forEach(qItem => {
+        const itemRow = document.createElement("div");
+        itemRow.style.cssText = "display: flex; align-items: center; justify-content: space-between; background: var(--bg-subtle); padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);";
+        itemRow.innerHTML = `
+          <div>
+            <div style="font-weight: 700; font-size: 0.85rem;">${qItem.title}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted);">${qItem.points} Puan • ${qItem.type.toUpperCase()}</div>
+          </div>
+          <button class="btn btn-sm btn-primary btn-add-from-bank">
+            <i class="fa-solid fa-plus"></i> Sınava Ekle
+          </button>
+        `;
+
+        itemRow.querySelector(".btn-add-from-bank").addEventListener("click", () => {
+          const cloned = JSON.parse(JSON.stringify(qItem));
+          cloned.id = "q_" + Date.now();
+          delete cloned.title;
+          examData.questions.push(cloned);
+          renderQuestionCards();
+          updateTotalScore();
+          renderLivePreview();
+          questionBankModal.classList.remove("is-open");
+          if (window.confetti) confetti();
+        });
+
+        listDiv.appendChild(itemRow);
+      });
+
+      catDiv.appendChild(listDiv);
+      bankContent.appendChild(catDiv);
+    });
+  }
+
+  // --- Utility: Format Choice Label ---
+  function formatChoiceLabel(idx, format = "(A)") {
+    if (typeof window !== "undefined" && typeof window.formatChoiceLabel === "function") {
+      return window.formatChoiceLabel(idx, format);
+    }
+    const upperChar = String.fromCharCode(65 + idx);
+    const lowerChar = String.fromCharCode(97 + idx);
+    const num = idx + 1;
+    const romansLower = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv"];
+    const romansUpper = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"];
+    const rLow = romansLower[idx] || `${num}`;
+    const rUp = romansUpper[idx] || `${num}`;
+
+    switch (format) {
+      case "(A)": return `(${upperChar})`;
+      case "A)": return `${upperChar})`;
+      case "A.": return `${upperChar}.`;
+      case "(a)": return `(${lowerChar})`;
+      case "a)": return `${lowerChar})`;
+      case "a.": return `${lowerChar}.`;
+      case "(1)": return `(${num})`;
+      case "1)": return `${num})`;
+      case "1.": return `${num}.`;
+      case "(i)": return `(${rLow})`;
+      case "i)": return `${rLow})`;
+      case "i.": return `${rLow}.`;
+      case "(I)": return `(${rUp})`;
+      case "I)": return `${rUp})`;
+      case "I.": return `${rUp}.`;
+      case "[ ]":
+      case "box": return `[ ]`;
+      default: return `(${upperChar})`;
+    }
+  }
+
+  // --- Utility: HTML Escape ---
+  function escapeHtml(str) {
+    if (!str) return "";
+    return str
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+  }
+
+  // --- Auto-Clear Known Dummy Fillers on Focus / Click ---
+  const KNOWN_FILLERS = [
+    "Buraya LaTeX formülleri ($x^2$, \\int) içeren soru metnini girin.",
+    "Buraya LaTeX formülleri ($x^2$, \\int) içeren soru metnini girin.",
+    "Buraya LaTeX formülleri ($x^2$, \\\\int) içeren soru metnini girin.",
+    "Şık A açıklaması",
+    "Şık B açıklaması",
+    "Şık C açıklaması",
+    "Şık D açıklaması",
+    "Yeni şık açıklaması",
+    "Birinci önerme ifadesi.",
+    "İkinci önerme ifadesi.",
+    "Alt soru (a) metni...",
+    "Alt soru (b) metni...",
+    "Alt soru metni...",
+    "Model çözüm veya puanlama kriteri.",
+    "Çözüm veya puanlama kriteri.",
+    "def algorithm(n):\n    # Python kodu\n    return n * 2",
+    "def algorithm(n):\n  # Python kodu\n  return n * 2"
+  ];
+
+  function clearIfFiller(el) {
+    if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return;
+    const val = el.value.trim();
+    if (!val) return;
+    if (KNOWN_FILLERS.some(f => f.trim() === val)) {
+      el.value = "";
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  }
+
+  document.addEventListener("focusin", (e) => clearIfFiller(e.target));
+  document.addEventListener("click", (e) => clearIfFiller(e.target));
+
+  // Start Application
+  init();
+});

@@ -1,0 +1,571 @@
+/**
+ * Client-Side LaTeX Generator for ITU Exam Template
+ */
+
+function formatChoiceLabel(idx, format = "(A)") {
+  const upperChar = String.fromCharCode(65 + idx);
+  const lowerChar = String.fromCharCode(97 + idx);
+  const num = idx + 1;
+  const romansLower = ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv"];
+  const romansUpper = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII", "XIII", "XIV", "XV"];
+  const rLow = romansLower[idx] || `${num}`;
+  const rUp = romansUpper[idx] || `${num}`;
+
+  switch (format) {
+    case "(A)": return `(${upperChar})`;
+    case "A)": return `${upperChar})`;
+    case "A.": return `${upperChar}.`;
+    case "(a)": return `(${lowerChar})`;
+    case "a)": return `${lowerChar})`;
+    case "a.": return `${lowerChar}.`;
+    case "(1)": return `(${num})`;
+    case "1)": return `${num})`;
+    case "1.": return `${num}.`;
+    case "(i)": return `(${rLow})`;
+    case "i)": return `${rLow})`;
+    case "i.": return `${rLow}.`;
+    case "(I)": return `(${rUp})`;
+    case "I)": return `${rUp})`;
+    case "I.": return `${rUp}.`;
+    case "[ ]":
+    case "box": return `[ ]`;
+    default: return `(${upperChar})`;
+  }
+}
+
+class ClientLatexGenerator {
+  constructor(exam) {
+    this.exam = exam;
+  }
+
+  getQuestionPoints(q) {
+    if (q.type === "multipart" && Array.isArray(q.subparts) && q.subparts.length > 0) {
+      return q.subparts.reduce((acc, sub) => acc + (parseInt(sub.points) || 0), 0);
+    }
+    return parseInt(q.points) || 0;
+  }
+
+  generate() {
+    if (this.exam && Array.isArray(this.exam.questions)) {
+      this.exam.questions.forEach(q => {
+        if (q.type === "multipart" && Array.isArray(q.subparts) && q.subparts.length > 0) {
+          q.points = this.getQuestionPoints(q);
+        }
+      });
+    }
+
+    const sections = [
+      this.generatePreamble(),
+      "\\begin{document}\n",
+      this.generatePage1Header(),
+      this.generateQuestions(),
+      "\\end{document}"
+    ];
+    return sections.join("\n");
+  }
+
+  generatePreamble() {
+    const meta = this.exam.metadata || {};
+    const footerParts = [];
+    const courseStr = [meta.course_code, meta.course_name].filter(Boolean).join(" ");
+    if (courseStr) footerParts.push(courseStr);
+    if (meta.term) footerParts.push(meta.term);
+    if (meta.exam_type) footerParts.push(meta.exam_type);
+    const footerLeft = footerParts.join(" / ");
+
+    const instDeptParts = [meta.institution, meta.department].filter(Boolean);
+    const instDept = instDeptParts.join(" --- ");
+
+    return `\\documentclass[11pt,a4paper]{article}
+
+% --- Packages ---
+\\usepackage[utf8]{inputenc}
+\\usepackage[T1]{fontenc}
+\\usepackage[a4paper, top=2.0cm, bottom=2.2cm, left=1.8cm, right=1.8cm, headheight=28pt, headsep=14pt]{geometry}
+\\usepackage{amsmath,amssymb,amsfonts}
+\\usepackage{graphicx}
+\\usepackage{tabularx}
+\\usepackage{array}
+\\usepackage{fancyhdr}
+\\usepackage{lastpage}
+\\usepackage{enumitem}
+\\usepackage{tcolorbox}
+\\usepackage{xcolor}
+\\usepackage{listings}
+\\usepackage{calc}
+\\usepackage{tikz}
+
+% --- Color Definitions ---
+\\definecolor{itumuted}{HTML}{C9C9C9}
+\\definecolor{solutionblue}{RGB}{0, 51, 153}
+\\definecolor{codebg}{RGB}{248, 249, 250}
+\\definecolor{codeborder}{RGB}{220, 224, 230}
+
+% --- Code Listing Setup ---
+\\lstset{
+    basicstyle=\\ttfamily\\small,
+    backgroundcolor=\\color{codebg},
+    frame=single,
+    rulecolor=\\color{codeborder},
+    breaklines=true,
+    numbers=left,
+    numberstyle=\\tiny\\color{itumuted},
+    tabsize=4,
+    showstringspaces=false,
+    keywordstyle=\\bfseries\\color{blue!80!black},
+    commentstyle=\\itshape\\color{green!50!black},
+    stringstyle=\\color{red!70!black}
+}
+
+% --- Page Header & Footer Setup ---
+\\pagestyle{fancy}
+\\fancyhf{}
+\\renewcommand{\\headrulewidth}{0pt}
+\\renewcommand{\\footrulewidth}{0pt}
+
+% Subsequent pages header (Page 2+)
+\\fancyhead[C]{%
+  \\ifnum\\value{page}>1
+    \\vspace{-4pt}
+    \\noindent\\makebox[\\textwidth][l]{{\\small\\color{itumuted} ${instDept}}}\\\\[3pt]
+    \\noindent\\begin{tabular}{|p{0.36\\textwidth}|p{0.24\\textwidth}|p{0.28\\textwidth}|}
+    \\hline
+    \\textbf{Name:} & \\textbf{ID:} & \\textbf{Signature:} \\\\ \\hline
+    \\end{tabular}
+  \\fi
+}
+
+% Footer on all pages
+\\fancyfoot[L]{{\\small\\color{itumuted} ${footerLeft}}}
+\\fancyfoot[R]{{\\small\\color{itumuted} \\thepage/\\pageref{LastPage}}}
+
+% Tight list formatting
+\\setlist{nosep}
+
+% --- Border & Rule Thickness (1/4 nk = 0.25pt) ---
+\\setlength{\\arrayrulewidth}{0.25pt}
+\\setlength{\\fboxrule}{0.25pt}
+
+% Answer Box Styling
+\\tcbset{
+    sharp corners,
+    colback=white,
+    colframe=black,
+    boxrule=0.25pt,
+    left=6pt,
+    right=6pt,
+    top=6pt,
+    bottom=6pt
+}
+`;
+  }
+
+  generatePage1Header() {
+    const meta = this.exam.metadata || {};
+    const questions = this.exam.questions || [];
+    const totalPts = questions.reduce((acc, q) => acc + this.getQuestionPoints(q), 0);
+    const qCount = questions.length;
+
+    let gradeTable = "";
+    if (qCount > 0) {
+      const headerCells = questions.map((_, i) => `\\textbf{${i + 1}}`).join(" & ");
+      const pointsCells = questions.map(q => `\\hfill / ${this.getQuestionPoints(q)}`).join(" & ");
+      gradeTable = `\\begin{tabularx}{\\textwidth}{|l|*{${qCount + 1}}{>{\\centering\\arraybackslash}X|}}
+\\hline
+\\textbf{Question} & ${headerCells} & \\textbf{Total} \\\\ \\hline
+\\textbf{Point} & ${pointsCells} & \\hfill / ${totalPts} \\\\ \\hline
+\\end{tabularx}`;
+    } else {
+      gradeTable = `\\begin{tabularx}{\\textwidth}{|l|*{2}{>{\\centering\\arraybackslash}X|}}
+\\hline
+\\textbf{Question} & \\textbf{1} & \\textbf{Total} \\\\ \\hline
+\\textbf{Point} & \\hfill / 100 & \\hfill / 100 \\\\ \\hline
+\\end{tabularx}`;
+    }
+
+    const instDeptParts = [meta.institution, meta.department].filter(Boolean);
+    const instDept = instDeptParts.join(" --- ");
+    const courseCodeName = [meta.course_code, meta.course_name].filter(Boolean).join(" ");
+    const bookletVer = meta.booklet_version || '';
+    const term = meta.term || '';
+    const examType = meta.exam_type || '';
+    const duration = meta.duration || '';
+    const date = meta.date || '';
+    const instructors = meta.instructors || '';
+    const logoPath = meta.logo_path || 'logo.jpg';
+
+    // Optional Instructions Box
+    let instructionsTex = "";
+    if (meta.show_instructions && meta.instructions && meta.instructions.length > 0) {
+      const items = meta.instructions
+        .filter(l => l.trim().length > 0)
+        .map(l => `  \\item ${l.trim()}`)
+        .join("\n");
+      if (items) {
+        instructionsTex = `\\vspace{6pt}
+\\noindent
+\\begin{tcolorbox}[boxrule=0.25pt, sharp corners, colback=white, colframe=black, top=4pt, bottom=4pt, left=6pt, right=6pt]
+\\textbf{Instructions:}
+\\begin{itemize}[leftmargin=14pt, itemsep=1pt, topsep=2pt]
+${items}
+\\end{itemize}
+\\end{tcolorbox}`;
+      }
+    }
+
+    const showLogo = meta.show_logo !== false;
+    const showBooklet = meta.show_booklet_version !== false;
+
+    const logoBox = `\\begin{minipage}[c][2.2cm][c]{2.2cm}
+\\vfill
+\\centering
+\\IfFileExists{${logoPath}}{%
+  \\includegraphics[width=1.9cm,height=2.0cm,keepaspectratio]{${logoPath}}%
+}{%
+  \\begin{tikzpicture}[scale=0.45]
+    \\draw[thick] (0,0) circle (1.1);
+    \\draw[thin] (0,0) circle (0.95);
+    \\node at (0,0.5) {\\fontsize{5}{6}\\selectfont \\textbf{İSTANBUL}};
+    \\node at (0,0.15) {\\fontsize{5}{6}\\selectfont \\textbf{TEKNİK ÜNİV.}};
+    \\node at (0,-0.4) {\\fontsize{6}{7}\\selectfont \\textbf{1773}};
+  \\end{tikzpicture}%
+}
+\\vfill
+\\end{minipage}`;
+
+    const titleBox = `\\begin{minipage}[c][2.2cm][c]{\\linewidth}
+  \\vspace{2pt}
+  {\\textbf{${instDept}}} \\\\[4pt]
+  {\\textbf{\\large ${courseCodeName}}}
+\\end{minipage}`;
+
+    const bookletBox = `\\begin{minipage}[c][2.2cm][c]{1.2cm}
+  \\centering
+  \\fbox{\\Large\\textbf{\\ ${bookletVer}\\ }}
+\\end{minipage}`;
+
+    let tableSpec = "";
+    let firstRow = "";
+    let colCount = 3;
+
+    if (showLogo && showBooklet) {
+      tableSpec = `\\begin{tabular}{|c|p{\\dimexpr\\textwidth-3.4cm-6\\tabcolsep-4\\arrayrulewidth}|c|}`;
+      firstRow = `${logoBox} &\n${titleBox} &\n${bookletBox} \\\\ \\hline`;
+      colCount = 3;
+    } else if (!showLogo && showBooklet) {
+      tableSpec = `\\begin{tabular}{|p{\\dimexpr\\textwidth-1.2cm-4\\tabcolsep-3\\arrayrulewidth}|c|}`;
+      firstRow = `${titleBox} &\n${bookletBox} \\\\ \\hline`;
+      colCount = 2;
+    } else if (showLogo && !showBooklet) {
+      tableSpec = `\\begin{tabular}{|c|p{\\dimexpr\\textwidth-2.2cm-4\\tabcolsep-3\\arrayrulewidth}|}`;
+      firstRow = `${logoBox} &\n${titleBox} \\\\ \\hline`;
+      colCount = 2;
+    } else {
+      tableSpec = `\\begin{tabular}{|p{\\dimexpr\\textwidth-2\\tabcolsep-2\\arrayrulewidth}|}`;
+      firstRow = `${titleBox} \\\\ \\hline`;
+      colCount = 1;
+    }
+
+    return `% ================= PAGE 1 HEADER =================
+\\noindent
+${tableSpec}
+\\hline
+${firstRow}
+\\multicolumn{${colCount}}{|p{\\dimexpr\\textwidth-2\\tabcolsep-2\\arrayrulewidth}|}{%
+  \\hfill ${term} \\hfill \\vline \\hfill ${examType} \\hfill \\vline \\hfill ${duration} \\hfill \\vline \\hfill ${date} \\hfill
+} \\\\ \\hline
+\\multicolumn{${colCount}}{|p{\\dimexpr\\textwidth-2\\tabcolsep-2\\arrayrulewidth}|}{%
+  \\textbf{Professor(s):} ${instructors}
+} \\\\ \\hline
+\\end{tabular}
+
+\\vspace{6pt}
+
+% Student Name / ID / Signature Block
+\\noindent
+\\begin{tabular}{|p{0.36\\textwidth}|p{0.24\\textwidth}|p{0.28\\textwidth}|}
+\\hline
+\\textbf{Name:} & \\textbf{ID:} & \\textbf{Signature:} \\\\ \\hline
+\\end{tabular}
+
+\\vspace{6pt}
+
+% Dynamic Points / Grading Grid
+\\noindent
+${gradeTable}
+${instructionsTex}
+
+\\vspace{12pt}
+`;
+  }
+
+  generateQuestions() {
+    const questions = this.exam.questions || [];
+    const showSolutions = !!this.exam.show_solutions;
+
+    return questions.map((q, i) => {
+      const qNum = i + 1;
+      const pts = this.getQuestionPoints(q);
+      const prompt = (q.prompt || '').trim();
+      let body = "";
+
+      let headerTex = "";
+      const imgSrc = q.image_path || q.image_url;
+      const imgPos = (q.image_position || "bottom").toLowerCase();
+
+      if (imgSrc) {
+        const widthCm = Math.max(1.0, Math.min(18.0, parseFloat(q.image_width_cm) || 6.0));
+        const captionTex = q.image_caption ? `\n  \\\\[2pt]{\\small\\textit{${q.image_caption}}}` : "";
+        const imgFilename = q.image_path || `figure_q${qNum}.png`;
+
+        if (imgPos === "top") {
+          const imageTex = `\\begin{center}
+  \\IfFileExists{${imgFilename}}{%
+    \\includegraphics[width=${widthCm.toFixed(1)}cm,keepaspectratio]{${imgFilename}}%
+  }{%
+    \\fbox{\\parbox[c][2.5cm][c]{${widthCm.toFixed(1)}cm}{\\centering \\small\\texttt{[Figure: ${imgFilename}]}}}%
+  }${captionTex}
+\\end{center}\n\n`;
+          if (prompt) {
+            headerTex = `\\noindent \\textbf{Question ${qNum}. (${pts} pts.)}\n\n${imageTex}\\noindent ${prompt}\n\n`;
+          } else {
+            headerTex = `\\noindent \\textbf{Question ${qNum}. (${pts} pts.)}\n\n${imageTex}`;
+          }
+        } else if (imgPos === "right") {
+          const sideWidthCm = Math.min(9.0, Math.max(2.0, widthCm));
+          const figInner = `  \\IfFileExists{${imgFilename}}{%
+    \\includegraphics[width=${sideWidthCm.toFixed(1)}cm,keepaspectratio]{${imgFilename}}%
+  }{%
+    \\fbox{\\parbox[c][2.5cm][c]{${sideWidthCm.toFixed(1)}cm}{\\centering \\small\\texttt{[Figure: ${imgFilename}]}}}%
+  }${captionTex}`;
+          headerTex = `\\noindent
+\\begin{minipage}[t]{\\dimexpr\\textwidth-${sideWidthCm.toFixed(1)}cm-12pt\\relax}
+  \\vspace{0pt}
+  \\textbf{Question ${qNum}. (${pts} pts.)} ${prompt}
+\\end{minipage}\\hfill
+\\begin{minipage}[t]{${sideWidthCm.toFixed(1)}cm}
+  \\vspace{0pt}
+  \\centering
+${figInner}
+\\end{minipage}
+
+\\vspace{6pt}
+
+`;
+        } else if (imgPos === "left") {
+          const sideWidthCm = Math.min(9.0, Math.max(2.0, widthCm));
+          const figInner = `  \\IfFileExists{${imgFilename}}{%
+    \\includegraphics[width=${sideWidthCm.toFixed(1)}cm,keepaspectratio]{${imgFilename}}%
+  }{%
+    \\fbox{\\parbox[c][2.5cm][c]{${sideWidthCm.toFixed(1)}cm}{\\centering \\small\\texttt{[Figure: ${imgFilename}]}}}%
+  }${captionTex}`;
+          headerTex = `\\noindent
+\\begin{minipage}[t]{${sideWidthCm.toFixed(1)}cm}
+  \\vspace{0pt}
+  \\centering
+${figInner}
+\\end{minipage}\\hfill
+\\begin{minipage}[t]{\\dimexpr\\textwidth-${sideWidthCm.toFixed(1)}cm-12pt\\relax}
+  \\vspace{0pt}
+  \\textbf{Question ${qNum}. (${pts} pts.)} ${prompt}
+\\end{minipage}
+
+\\vspace{6pt}
+
+`;
+        } else {
+          // bottom (default)
+          const imageTex = `\\begin{center}
+  \\IfFileExists{${imgFilename}}{%
+    \\includegraphics[width=${widthCm.toFixed(1)}cm,keepaspectratio]{${imgFilename}}%
+  }{%
+    \\fbox{\\parbox[c][2.5cm][c]{${widthCm.toFixed(1)}cm}{\\centering \\small\\texttt{[Figure: ${imgFilename}]}}}%
+  }${captionTex}
+\\end{center}\n\n`;
+          headerTex = `\\noindent \\textbf{Question ${qNum}. (${pts} pts.)} ${prompt}\n\n${imageTex}`;
+        }
+      } else {
+        headerTex = `\\noindent \\textbf{Question ${qNum}. (${pts} pts.)} ${prompt}\n\n`;
+      }
+
+      switch (q.type) {
+        case "box":
+          body = this.renderBox(q, showSolutions);
+          break;
+        case "lines":
+          body = this.renderLines(q, showSolutions);
+          break;
+        case "dotted":
+          body = this.renderDotted(q, showSolutions);
+          break;
+        case "grid":
+          body = this.renderGrid(q, showSolutions);
+          break;
+        case "mcq":
+          body = this.renderMCQ(q, showSolutions);
+          break;
+        case "tf":
+          body = this.renderTF(q, showSolutions);
+          break;
+        case "multipart":
+          body = this.renderMultipart(q, showSolutions);
+          break;
+        case "code":
+          body = this.renderCode(q, showSolutions);
+          break;
+        case "essay":
+          body = this.renderEssay(q, showSolutions);
+          break;
+        default:
+          body = this.renderBox(q, showSolutions);
+      }
+
+      const qTex = `${headerTex}${body}`;
+      const isLast = (i === questions.length - 1);
+      const spacer = isLast ? "" : (q.page_break_after ? "\n\\newpage\n" : "\n\\vspace{14pt}\n");
+      return qTex + spacer;
+    }).join("\n");
+  }
+
+  renderBox(q, showSolutions) {
+    const h = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
+    if (showSolutions && q.solution) {
+      return `\\begin{tcolorbox}[height=${h}cm]
+\\textcolor{solutionblue}{\\textbf{[Solution]}\\\\${q.solution}}
+\\end{tcolorbox}`;
+    }
+    return `\\begin{tcolorbox}[height=${h}cm]
+\\vspace*{${(h - 0.5).toFixed(1)}cm}
+\\end{tcolorbox}`;
+  }
+
+  renderLines(q, showSolutions) {
+    const count = parseInt(q.line_count) || 6;
+    let lines = Array(count).fill("\\noindent\\makebox[\\linewidth]{\\rule{\\linewidth}{0.25pt}}\\\\[0.8cm]").join("\n");
+    if (showSolutions && q.solution) {
+      return `\\noindent\\textcolor{solutionblue}{\\textbf{[Solution]} ${q.solution}}\\\\[4pt]\n` + lines;
+    }
+    return lines;
+  }
+
+  renderDotted(q, showSolutions) {
+    const count = parseInt(q.line_count) || 6;
+    let lines = Array(count).fill("\\noindent\\makebox[\\linewidth]{\\dotfill}\\\\[0.8cm]").join("\n");
+    if (showSolutions && q.solution) {
+      return `\\noindent\\textcolor{solutionblue}{\\textbf{[Solution]} ${q.solution}}\\\\[4pt]\n` + lines;
+    }
+    return lines;
+  }
+
+  renderGrid(q, showSolutions) {
+    const h = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
+    if (showSolutions && q.solution) {
+      return `\\begin{tcolorbox}[height=${h}cm]
+\\textcolor{solutionblue}{\\textbf{[Solution]}\\\\${q.solution}}
+\\end{tcolorbox}`;
+    }
+    return `\\begin{tcolorbox}[height=${h}cm]
+\\begin{tikzpicture}
+  \\draw[step=0.5cm,gray!30,very thin] (0,0) grid (\\dimexpr\\linewidth-12pt,${(h - 0.6).toFixed(1)}cm);
+\\end{tikzpicture}
+\\end{tcolorbox}`;
+  }
+
+  renderMCQ(q, showSolutions) {
+    const choices = q.choices || [];
+    const choiceFmt = q.choice_format || "(A)";
+    const items = choices.map((c, idx) => {
+      const lbl = formatChoiceLabel(idx, choiceFmt);
+      let texLbl = lbl;
+      if (choiceFmt === "[ ]" || choiceFmt === "box") {
+        texLbl = `{\\textbf{[\\quad]}}`;
+      }
+
+      if (showSolutions && c.is_correct) {
+        return `\\item \\textbf{\\textcolor{solutionblue}{${texLbl} [$\\checkmark$] ${c.text || ''}}}`;
+      }
+      return `\\item ${texLbl} ${c.text || ''}`;
+    }).join("\n");
+
+    let solTex = "";
+    if (showSolutions && q.solution) {
+      solTex = `\n\\vspace{4pt}\n\\noindent\\textcolor{solutionblue}{\\textbf{[Solution]} ${q.solution}}`;
+    }
+
+    return `\\begin{enumerate}[label=, itemsep=4pt]
+${items}
+\\end{enumerate}${solTex}`;
+  }
+
+  renderTF(q, showSolutions) {
+    const statements = q.tf_statements || [];
+    const rows = statements.map(s => {
+      let ans = "";
+      if (showSolutions) {
+        ans = `\\textbf{\\textcolor{solutionblue}{[${s.is_correct ? 'TRUE' : 'FALSE'}]}} `;
+      }
+      return `\\textbf{[\\quad]} & ${ans}${s.statement} \\\\[6pt]`;
+    }).join("\n");
+
+    let solTex = "";
+    if (showSolutions && q.solution) {
+      solTex = `\n\\vspace{4pt}\n\\noindent\\textcolor{solutionblue}{\\textbf{[Solution]} ${q.solution}}`;
+    }
+
+    return `\\noindent
+\\begin{tabularx}{\\linewidth}{p{1.0cm}X}
+${rows}
+\\end{tabularx}${solTex}`;
+  }
+
+  renderMultipart(q, showSolutions) {
+    const subparts = q.subparts || [];
+    return subparts.map(sub => {
+      const h = Math.max(2.0, parseFloat(sub.box_height_cm) || 4.0);
+      let boxContent = "";
+      if (showSolutions && sub.solution) {
+        boxContent = `\\begin{tcolorbox}[height=${h}cm]
+\\textcolor{solutionblue}{\\textbf{[Solution (${sub.label})]}\\\\${sub.solution}}
+\\end{tcolorbox}`;
+      } else {
+        boxContent = `\\begin{tcolorbox}[height=${h}cm]
+\\vspace*{${(h - 0.5).toFixed(1)}cm}
+\\end{tcolorbox}`;
+      }
+      return `\\noindent \\textbf{(${sub.label})} \\textbf{(${sub.points} pts.)} ${sub.prompt}
+${boxContent}`;
+    }).join("\n\\vspace{6pt}\n");
+  }
+
+  renderCode(q, showSolutions) {
+    const lang = (q.code_language || 'python').toLowerCase();
+    const h = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
+    const codeBlock = `\\begin{lstlisting}[language=${lang}]
+${q.code_snippet || ''}
+\\end{lstlisting}`;
+
+    let box = "";
+    if (showSolutions && q.solution) {
+      box = `\\begin{tcolorbox}[height=${h}cm]
+\\textcolor{solutionblue}{\\textbf{[Solution]}\\\\${q.solution}}
+\\end{tcolorbox}`;
+    } else {
+      box = `\\begin{tcolorbox}[height=${h}cm]
+\\vspace*{${(h - 0.5).toFixed(1)}cm}
+\\end{tcolorbox}`;
+    }
+    return `${codeBlock}\n\\vspace{4pt}\n${box}`;
+  }
+
+  renderEssay(q, showSolutions) {
+    const h = Math.max(4.0, parseFloat(q.box_height_cm) || 8.0);
+    if (showSolutions && q.solution) {
+      return `\\begin{tcolorbox}[height=${h}cm]
+\\textcolor{solutionblue}{\\textbf{[Grading Rubric \\& Model Answer]}\\\\${q.solution}}
+\\end{tcolorbox}`;
+    }
+    return `\\begin{tcolorbox}[height=${h}cm]
+\\vspace*{${(h - 0.5).toFixed(1)}cm}
+\\end{tcolorbox}`;
+  }
+}

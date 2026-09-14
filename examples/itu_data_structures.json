@@ -1,0 +1,77 @@
+{
+  "metadata": {
+    "institution": "Istanbul Technical University",
+    "department": "Department of AI & Data Engineering",
+    "course_code": "YZV 201E",
+    "course_name": "Data Structures",
+    "booklet_version": "A",
+    "term": "2025-2026 Fall",
+    "exam_type": "Final Exam",
+    "duration": "120 mins.",
+    "instructors": "Prof. Dr. Gülşen Eryiğit",
+    "date": "15.01.2026",
+    "room": "EEB 1101, 1102",
+    "instructions": [
+      "Do not open the exam booklet until instructed to do so.",
+      "Calculators and electronic devices are strictly prohibited.",
+      "Write all your answers clearly in the designated boxes. Work outside the boxes will not be graded.",
+      "Total points: 100. Time allowed: 120 minutes."
+    ],
+    "show_instructions": false,
+    "show_logo": true,
+    "logo_path": "logo.jpg"
+  },
+  "questions": [
+    {
+      "id": "q1",
+      "type": "box",
+      "points": 10,
+      "prompt": "Briefly explain the difference between MLMs and CLMs in terms of training objective and how they use context.",
+      "box_height_cm": 8.0,
+      "line_count": 6,
+      "solution": "1. Training Objective: Masked Language Models (MLMs, e.g., BERT) are trained to predict randomly masked tokens within an input sequence using a fill-in-the-blank objective. Causal Language Models (CLMs, e.g., GPT) are trained autoregressively to predict the next sequential token given previous tokens.\n2. Context Usage: MLMs utilize bidirectional context (simultaneously attending to tokens on both the left and right). In contrast, CLMs use strictly unidirectional (causal) context, where attention is masked so tokens can only attend to past/left positions.",
+      "page_break_after": true
+    },
+    {
+      "id": "q2",
+      "type": "multipart",
+      "points": 20,
+      "prompt": "Consider self-balancing search trees (AVL and Red-Black trees).",
+      "subparts": [
+        {
+          "label": "a",
+          "points": 10,
+          "prompt": "Given the sequence of keys $[15, 20, 24, 10, 13, 11]$, show the AVL tree step-by-step after inserting each element. Clearly identify any rotations (LL, RR, LR, RL) performed to restore the balance factor.",
+          "box_height_cm": 6.0,
+          "solution": "- Insert 15, 20, 24: Unbalanced at 15 (BF = -2). Perform Left-Rotation (RR) around 15. Subtree root becomes 20 with children 15 (left) and 24 (right).\n- Insert 10, 13: Unbalanced at 15 (BF = -2). Perform Right-Left (RL) Double Rotation around 15.\n- Insert 11: Tree remains balanced with height 3."
+        },
+        {
+          "label": "b",
+          "points": 10,
+          "prompt": "Prove that an AVL tree of height $h$ contains at least $F_{h+2} - 1$ nodes, where $F_k$ is the $k$-th Fibonacci number ($F_0=0, F_1=1, F_2=1, \\dots$). Deduce the asymptotic upper bound for $h$ in terms of $n$.",
+          "box_height_cm": 6.5,
+          "solution": "Let $N(h)$ be the minimum number of nodes in an AVL tree of height $h$. Then $N(0)=1, N(1)=2$, and for $h \\ge 2$:\n$$N(h) = 1 + N(h-1) + N(h-2)$$\nBy induction, $N(h) = F_{h+2} - 1$. Since Fibonacci growth is $F_k \\approx \\frac{\\phi^k}{\\sqrt{5}}$ where $\\phi = \\frac{1+\\sqrt{5}}{2} \\approx 1.618$, we have $n \\ge \\frac{\\phi^{h+2}}{\\sqrt{5}} - 1$, which implies $h \\le 1.44 \\log_2(n+1) = O(\\log n)$."
+        }
+      ],
+      "page_break_after": true
+    },
+    {
+      "id": "q3",
+      "type": "box",
+      "points": 30,
+      "prompt": "Consider a min-priority queue used in Dijkstra's shortest-path algorithm for a directed graph $G = (V, E)$ with non-negative edge weights.\n\n(a) What is the total time complexity of Dijkstra's algorithm when implemented with an adjacency list and: (i) an unsorted array, (ii) a binary min-heap, and (iii) a Fibonacci heap? Justify each term ($V \\times \\text{Extract-Min} + E \\times \\text{Decrease-Key}$).\n\n(b) Describe how you would maintain indices in the min-heap to achieve $O(\\log V)$ time for the `Decrease-Key` operation.",
+      "box_height_cm": 11.0,
+      "solution": "(a) Complexity Breakdown:\n- Array: Extract-Min takes $O(V)$, Decrease-Key takes $O(1)$. Total: $O(V^2 + E) = O(V^2)$. Best for dense graphs ($E \\approx V^2$).\n- Binary Heap: Extract-Min takes $O(\\log V)$, Decrease-Key takes $O(\\log V)$. Total: $O((V+E)\\log V)$. Best for sparse graphs.\n- Fibonacci Heap: Extract-Min takes $O(\\log V)$ amortized, Decrease-Key takes $O(1)$ amortized. Total: $O(E + V \\log V)$.\n\n(b) Maintain a position lookup array/map `pos[u]` storing the current index of vertex $u$ in the binary heap array. Whenever two elements are swapped in `heapify_up` or `heapify_down`, update their indices in `pos` in $O(1)$ time.",
+      "page_break_after": true
+    },
+    {
+      "id": "q4",
+      "type": "box",
+      "points": 40,
+      "prompt": "Consider Hash Tables and Collision Resolution strategies.\n\n(a) Explain the difference between Separate Chaining and Open Addressing (Linear Probing vs Quadratic Probing vs Double Hashing). What is primary clustering, and which open addressing method suffers from it most severely?\n\n(b) Suppose you have a hash table of size $M = 11$ with hash function $h_1(k) = k \\bmod 11$ and second hash function $h_2(k) = 1 + (k \\bmod 7)$. Show the step-by-step insertion of the keys: $[22, 33, 44, 15, 26, 37]$ using Double Hashing where probe sequence is $h(k, i) = (h_1(k) + i \\cdot h_2(k)) \\bmod 11$.",
+      "box_height_cm": 12.0,
+      "solution": "(a) Separate chaining stores linked lists at each bucket slot. Open addressing stores all elements in table slots. Linear probing checks $(h(k)+i)\\bmod M$, causing primary clustering (long contiguous runs of occupied slots). Quadratic probing uses $c_1 i + c_2 i^2$ reducing primary clustering. Double hashing uses $(h_1(k) + i h_2(k))\\bmod M$ eliminating primary and secondary clustering.\n\n(b) Step-by-step Double Hashing ($M=11$):\n- Key 22: $h_1(22)=0 \\to$ Slot 0.\n- Key 33: $h_1(33)=0$ (Collision!). $h_2(33) = 1 + (33 \\bmod 7) = 1+5 = 6$. Probe $i=1$: $(0+6)\\bmod 11 = 6 \\to$ Slot 6.\n- Key 44: $h_1(44)=0$ (Collision!). $h_2(44) = 1 + (44 \\bmod 7) = 1+2 = 3$. Probe $i=1$: $(0+3)\\bmod 11 = 3 \\to$ Slot 3.\n- Key 15: $h_1(15)=4 \\to$ Slot 4.\n- Key 26: $h_1(26)=4$ (Collision!). $h_2(26) = 1 + (26 \\bmod 7) = 1+5 = 6$. Probe $i=1$: $(4+6)\\bmod 11 = 10 \\to$ Slot 10.\n- Key 37: $h_1(37)=4$ (Collision!). $h_2(37) = 1 + (37 \\bmod 7) = 1+2 = 3$. Probe $i=1$: $(4+3)\\bmod 11 = 7 \\to$ Slot 7.\nFinal Table: [0:22, 1:empty, 2:empty, 3:44, 4:15, 5:empty, 6:33, 7:37, 8:empty, 9:empty, 10:26].",
+      "page_break_after": false
+    }
+  ]
+}

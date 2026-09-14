@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SınavTex - LaTeX Sınav Stüdyosu</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- KaTeX for Math Formula Rendering -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+
+  <!-- Canvas Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+
+  <!-- Application Styles -->
+  <link rel="stylesheet" href="css/style.css?v=29">
+</head>
+<body>
+
+  <!-- Top Header Navigation -->
+  <header class="app-header">
+    <div class="brand-section">
+      <button id="btnToggleSidebar" class="btn btn-icon" title="Sol Menüyü Gizle/Göster" style="width: 34px; height: 34px;">
+        <i class="fa-solid fa-bars"></i>
+      </button>
+      <span class="brand-emoji" style="font-size: 1.5rem; line-height: 1;">📝</span>
+      <h1 class="brand-title" style="font-size: 1.3rem; font-weight: 800; letter-spacing: -0.5px;">Sınav<span style="color: var(--primary);">Tex</span></h1>
+    </div>
+
+    <!-- Center Presets & Quick Tools -->
+    <div class="header-actions">
+      <select id="presetSelect" class="form-control" style="width: 220px; font-weight: 600;">
+        <option value="itu_data_structures">İTÜ YZV 201E - Veri Yapıları</option>
+        <option value="itu_ai_machine_learning">İTÜ YZV 311E - Makine Öğrenmesi</option>
+        <option value="itu_calculus">İTÜ MAT 103E - Calculus I</option>
+        <option value="blank">➕ Boş Yeni Sınav</option>
+      </select>
+
+      <div class="toggle-wrapper" title="Öğrenci Sınavı ile Çözüm Anahtarı arasında geçiş yapın">
+        <span>Çözüm Modu</span>
+        <label class="switch">
+          <input type="checkbox" id="solutionToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <button id="btnRandomize" class="btn" title="Soruları ve şıkları karıştırarak A/B kitapçıkları oluşturun">
+        <i class="fa-solid fa-shuffle text-primary"></i>
+        <span>A/B Kitapçık Üret</span>
+      </button>
+
+      <button id="btnPrint" class="btn btn-primary" title="A4 Sınav Kağıdını Yazdır veya PDF olarak kaydet">
+        <i class="fa-solid fa-print"></i>
+        <span>Yazdır / PDF</span>
+      </button>
+
+      <button id="btnExportJson" class="btn" title="Sınav Projesini JSON Olarak İndir">
+        <i class="fa-solid fa-download"></i>
+      </button>
+      
+      <label class="btn" title="JSON Sınav Projesi Yükle" style="cursor: pointer; margin-bottom: 0;">
+        <i class="fa-solid fa-upload"></i>
+        <input type="file" id="jsonFileInput" accept=".json" style="display: none;">
+      </label>
+
+      <button id="themeToggleBtn" class="btn btn-icon" title="Koyu/Açık Tema Değiştir">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- Master 3-Column Studio -->
+  <main class="studio-container">
+
+    <!-- Column 1: Exam & Metadata Settings -->
+    <aside class="sidebar-settings">
+      
+      <!-- General Course Metadata Form -->
+      <div>
+        <div class="section-title">
+          <i class="fa-solid fa-university text-primary"></i> Sınav & Ders Bilgileri
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Üniversite / Kurum</label>
+          <input type="text" id="metaInstitution" class="form-control" value="Istanbul Technical University">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Bölüm / Fakülte</label>
+          <input type="text" id="metaDepartment" class="form-control" value="Department of AI & Data Engineering">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Ders Kodu</label>
+            <input type="text" id="metaCourseCode" class="form-control" value="YZV 201E">
+          </div>
+          <div class="form-group">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+              <label class="form-label" style="margin-bottom: 0;">Kitapçık Kodu</label>
+              <button type="button" id="btnToggleBooklet" class="btn btn-icon btn-sm" title="Kitapçık Kutusunu Sınav Kağıdında Göster / Gizle" style="width: 24px; height: 18px; padding: 0; font-size: 0.75rem; border: none; background: transparent;">
+                <i class="fa-solid fa-eye text-primary"></i>
+              </button>
+            </div>
+            <input type="text" id="metaBookletVersion" class="form-control text-center" style="font-weight: bold;" value="A">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Ders Adı</label>
+          <input type="text" id="metaCourseName" class="form-control" value="Data Structures">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Akademik Dönem</label>
+            <input type="text" id="metaTerm" class="form-control" value="2025-2026 Fall">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sınav Türü</label>
+            <input type="text" id="metaExamType" class="form-control" value="Final Exam">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label">Sınav Süresi</label>
+            <input type="text" id="metaDuration" class="form-control" value="120 mins.">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Sınav Tarihi</label>
+            <input type="text" id="metaDate" class="form-control" value="15.01.2026">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">Öğretim Üyesi / Görevlileri</label>
+          <input type="text" id="metaInstructors" class="form-control" value="Prof. Dr. Gülşen Eryiğit">
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+            <label class="form-label" style="margin-bottom: 0;">Sınav Yönergeleri / Kurallar</label>
+            <button type="button" id="btnToggleInstructions" class="btn btn-icon btn-sm" title="Yönergeleri Sınav Kağıdında Göster / Gizle" style="width: 30px; height: 28px;">
+              <i class="fa-solid fa-eye-slash text-muted"></i>
+            </button>
+          </div>
+          <textarea id="metaInstructions" class="form-control" rows="3" placeholder="Her satıra bir kural yazın...">Do not open the exam booklet until instructed to do so.
+Calculators and electronic devices are strictly prohibited.
+Write all your answers clearly in the designated boxes. Work outside the boxes will not be graded.</textarea>
+        </div>
+
+        <!-- Logo & Kurum Görseli Section -->
+        <div class="form-group" style="margin-top: 0.85rem; padding: 0.75rem; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+            <label class="form-label" style="margin-bottom: 0; display: flex; align-items: center; gap: 6px; font-weight: 600;">
+              <i class="fa-solid fa-image text-primary"></i> Kurum Logosu
+            </label>
+            <button type="button" id="btnToggleLogo" class="btn btn-icon btn-sm" title="Logoyu Sınav Kağıdında Göster / Gizle" style="width: 30px; height: 28px;">
+              <i class="fa-solid fa-eye text-primary"></i>
+            </button>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 0.65rem;">
+            <!-- Logo Thumbnail Preview -->
+            <div id="logoThumbnailContainer" style="width: 52px; height: 52px; min-width: 52px; border: 1px solid var(--border-color); border-radius: var(--radius-sm); background: #ffffff; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 3px; box-shadow: 0 1px 2px rgba(0,0,0,0.05);">
+              <img id="logoThumbnailImg" src="assets/logo.jpg" alt="Logo" style="max-width: 100%; max-height: 100%; object-fit: contain;">
+            </div>
+
+            <!-- Logo Action Controls -->
+            <div style="display: flex; flex-direction: column; gap: 0.35rem; flex: 1; min-width: 0;">
+              <div style="display: flex; gap: 0.35rem;">
+                <label class="btn btn-sm btn-primary" style="margin-bottom: 0; cursor: pointer; flex: 1; justify-content: center; font-size: 0.75rem; padding: 0.25rem 0.5rem;" title="Yeni logo görseli yükle (PNG, JPG, SVG, WebP)">
+                  <i class="fa-solid fa-upload"></i> Logo Yükle
+                  <input type="file" id="logoFileInput" accept="image/*" style="display: none;">
+                </label>
+                <button type="button" id="btnResetLogo" class="btn btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.45rem;" title="Varsayılan İTÜ logosuna geri dön">
+                  <i class="fa-solid fa-rotate-left"></i>
+                </button>
+              </div>
+              <input type="text" id="metaLogoPath" class="form-control" style="font-size: 0.72rem; padding: 0.2rem 0.4rem; height: 25px;" value="logo.jpg" placeholder="LaTeX dosya adı (logo.jpg)" title="LaTeX derlemesinde kullanılacak dosya adı">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Question Bank Drawer -->
+      <div>
+        <div class="section-title">
+          <i class="fa-solid fa-box-archive text-primary"></i> Soru Bankası
+        </div>
+        <button id="btnOpenQuestionBank" class="btn" style="width: 100%; justify-content: center;">
+          <i class="fa-solid fa-list-check"></i> Soru Bankasından Soru Ekle
+        </button>
+      </div>
+
+    </aside>
+
+    <!-- Column 2: Question Builder & Editor Canvas -->
+    <section class="editor-pane">
+      <div class="editor-header">
+        <h2 class="editor-title">Sınav Soruları Düzenleyicisi</h2>
+        <span class="text-muted" id="questionCountBadge" style="font-size: 0.82rem; font-weight: 600;">4 Soru</span>
+      </div>
+
+      <!-- Add Question Bar -->
+      <div class="add-question-bar">
+        <span style="font-size: 0.76rem; font-weight: 700; color: var(--text-muted); margin-right: 0.2rem;">
+          <i class="fa-solid fa-plus"></i> Soru Ekle:
+        </span>
+        <button class="add-q-btn" data-type="box" title="İTÜ şablonundaki çerçeveli cevap kutusu">
+          <i class="fa-regular fa-square"></i> Çerçeveli Kutu
+        </button>
+        <button class="add-q-btn" data-type="lines" title="Çizgili el yazısı alanı">
+          <i class="fa-solid fa-bars"></i> Çizgili Alan
+        </button>
+        <button class="add-q-btn" data-type="mcq" title="Çoktan seçmeli test sorusu">
+          <i class="fa-regular fa-circle-dot"></i> Çoktan Seçmeli
+        </button>
+        <button class="add-q-btn" data-type="tf" title="Doğru / Yanlış önermeleri">
+          <i class="fa-solid fa-check-double"></i> Doğru / Yanlış
+        </button>
+        <button class="add-q-btn" data-type="multipart" title="Alt sorulu (a, b, c) soru">
+          <i class="fa-solid fa-layer-group"></i> Alt Sorulu
+        </button>
+        <button class="add-q-btn" data-type="code" title="Kod bloğu ve çıktı analizi">
+          <i class="fa-solid fa-code"></i> Kod / Snippet
+        </button>
+        <button class="add-q-btn" data-type="grid" title="Kareli / Koordinat alanı">
+          <i class="fa-solid fa-table-cells"></i> Kareli / Grid
+        </button>
+      </div>
+
+      <!-- Questions List Container -->
+      <div id="questionsContainer" class="questions-list">
+        <!-- Rendered dynamically by app.js -->
+      </div>
+    </section>
+
+    <!-- Column 3: Live Preview & LaTeX Studio -->
+    <section class="preview-pane">
+      <div class="preview-tabs">
+        <div class="tab-buttons">
+          <button class="tab-btn active" id="tabBtnPaper" data-tab="paper">
+            <i class="fa-regular fa-file-lines"></i> Önizleme
+          </button>
+          <button class="tab-btn" id="tabBtnLatex" data-tab="latex">
+            <i class="fa-solid fa-code"></i> LaTeX Kodu (.tex)
+          </button>
+        </div>
+
+        <div id="paperZoomControls" class="header-actions">
+          <div class="zoom-dropdown-wrapper">
+            <i class="fa-solid fa-magnifying-glass zoom-icon"></i>
+            <select id="zoomSelect" class="zoom-select" aria-label="Yakınlaştırma Seviyesi">
+              <option value="auto" id="zoomOptAuto">Sığdır</option>
+              <option value="0.50">%50</option>
+              <option value="0.75">%75</option>
+              <option value="0.90">%90</option>
+              <option value="1.00" selected>%100</option>
+              <option value="1.25">%125</option>
+              <option value="1.50">%150</option>
+              <option value="2.00">%200</option>
+            </select>
+            <i class="fa-solid fa-chevron-down zoom-arrow"></i>
+          </div>
+        </div>
+
+        <div id="latexActions" style="display: none;" class="header-actions">
+          <button id="btnCopyLatex" class="btn btn-sm" title="LaTeX Kodunu Panoya Kopyala">
+            <i class="fa-regular fa-copy"></i> Kopyala
+          </button>
+          <button id="btnDownloadTex" class="btn btn-sm btn-primary" title=".tex dosyasını bilgisayarına indir">
+            <i class="fa-solid fa-file-arrow-down"></i> .tex İndir
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Content 1: Live Simulated Paper View -->
+      <div id="paperPreviewTab" class="preview-scroll-container">
+        <!-- Rendered dynamically into authentic A4 pages -->
+      </div>
+
+      <!-- Tab Content 2: LaTeX Code Studio -->
+      <div id="latexCodeTab" class="latex-source-view" style="display: none;">
+        <pre id="latexCodeDisplay" class="latex-code-area"></pre>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Modal: Randomizer / A-B Booklet Generator -->
+  <div class="modal-backdrop" id="randomizerModal">
+    <div class="modal-dialog" style="max-width: 680px;">
+      <div class="modal-header">
+        <h3 class="modal-title">
+          <i class="fa-solid fa-shuffle text-primary"></i> Çoklu Kitapçık Üret (A/B/C/D)
+        </h3>
+        <button class="btn btn-icon modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">
+          Soruların ve çoktan seçmeli şıkların sıralamasını otomatik olarak karıştırarak birden fazla kitapçık versiyonu oluşturun. Her bir versiyonu doğrudan <strong>PDF</strong> veya <strong>LaTeX (.tex)</strong> olarak indirebilirsiniz.
+        </p>
+
+        <div class="form-group">
+          <label class="form-label">Üretilecek Kitapçıklar (Virgülle ayırın)</label>
+          <input type="text" id="randVersionNames" class="form-control" value="A, B">
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-bottom: 0.75rem;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+              <input type="checkbox" id="randShuffleQ" checked>
+              <span>Soru sıralamasını karıştır</span>
+            </label>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; cursor: pointer;">
+              <input type="checkbox" id="randShuffleMCQ" checked>
+              <span>Çoktan seçmeli şıklarını karıştır</span>
+            </label>
+          </div>
+        </div>
+
+        <div id="randomizerResultsArea" style="margin-top: 1.25rem; display: none; border-top: 1px dashed var(--border-color); padding-top: 1rem;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+            <div class="section-title" style="margin-bottom: 0; font-size: 0.9rem; font-weight: 700; color: var(--itu-blue);">Oluşturulan Kitapçıklar:</div>
+            <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+              <button type="button" id="btnBulkPrintStudents" class="btn btn-sm btn-outline-primary" style="font-size: 0.75rem; padding: 0.25rem 0.5rem;" title="Tüm kitapçık sınav kağıtlarını sırasıyla tek bir PDF olarak kaydet veya yazdır">
+                <i class="fa-solid fa-print"></i> Tüm Sınavları Tek PDF Yap
+              </button>
+              <button type="button" id="btnBulkPrintSolutions" class="btn btn-sm btn-outline-primary" style="font-size: 0.75rem; padding: 0.25rem 0.5rem; color: #0284c7; border-color: #0284c7;" title="Tüm çözüm anahtarlarını sırasıyla tek bir PDF olarak kaydet veya yazdır">
+                <i class="fa-solid fa-key"></i> Tüm Çözümleri Tek PDF Yap
+              </button>
+            </div>
+          </div>
+          <div id="randomizerResultsList" style="display: flex; flex-direction: column; gap: 0.65rem;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn modal-close">Kapat</button>
+        <button id="btnExecuteRandomize" class="btn btn-primary">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> Kitapçıkları Oluştur
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Question Bank -->
+  <div class="modal-backdrop" id="questionBankModal">
+    <div class="modal-dialog" style="max-width: 680px;">
+      <div class="modal-header">
+        <h3 class="modal-title">
+          <i class="fa-solid fa-box-archive text-primary"></i> Soru Bankası
+        </h3>
+        <button class="btn btn-icon modal-close"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div class="modal-body" id="questionBankContent">
+        <!-- Rendered dynamically -->
+      </div>
+      <div class="modal-footer">
+        <button class="btn modal-close">Kapat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic Scripts -->
+  <script src="js/presets.js?v=29"></script>
+  <script src="js/latex-generator.js?v=29"></script>
+  <script src="js/app.js?v=29"></script>
+</body>
+</html>
