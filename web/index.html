@@ -38,11 +38,9 @@
 
     <!-- Center Presets & Quick Tools -->
     <div class="header-actions">
-      <select id="presetSelect" class="form-control" style="width: 220px; font-weight: 600;">
-        <option value="itu_data_structures">İTÜ YZV 201E - Veri Yapıları</option>
-        <option value="itu_ai_machine_learning">İTÜ YZV 311E - Makine Öğrenmesi</option>
-        <option value="itu_calculus">İTÜ MAT 103E - Calculus I</option>
-        <option value="blank">➕ Boş Yeni Sınav</option>
+      <select id="presetSelect" class="form-control" style="width: 250px; font-weight: 600;">
+        <option value="blank" selected>➕ Boş Yeni Sınav</option>
+        <option value="itu_data_structures">Örnek: YZV 201E - Veri Yapıları</option>
       </select>
 
       <div class="toggle-wrapper" title="Öğrenci Sınavı ile Çözüm Anahtarı arasında geçiş yapın">
@@ -192,16 +190,6 @@ Write all your answers clearly in the designated boxes. Work outside the boxes w
             </div>
           </div>
         </div>
-      </div>
-
-      <!-- Question Bank Drawer -->
-      <div>
-        <div class="section-title">
-          <i class="fa-solid fa-box-archive text-primary"></i> Soru Bankası
-        </div>
-        <button id="btnOpenQuestionBank" class="btn" style="width: 100%; justify-content: center;">
-          <i class="fa-solid fa-list-check"></i> Soru Bankasından Soru Ekle
-        </button>
       </div>
 
     </aside>
@@ -358,27 +346,9 @@ Write all your answers clearly in the designated boxes. Work outside the boxes w
     </div>
   </div>
 
-  <!-- Modal: Question Bank -->
-  <div class="modal-backdrop" id="questionBankModal">
-    <div class="modal-dialog" style="max-width: 680px;">
-      <div class="modal-header">
-        <h3 class="modal-title">
-          <i class="fa-solid fa-box-archive text-primary"></i> Soru Bankası
-        </h3>
-        <button class="btn btn-icon modal-close"><i class="fa-solid fa-xmark"></i></button>
-      </div>
-      <div class="modal-body" id="questionBankContent">
-        <!-- Rendered dynamically -->
-      </div>
-      <div class="modal-footer">
-        <button class="btn modal-close">Kapat</button>
-      </div>
-    </div>
-  </div>
-
   <!-- Application Logic Scripts -->
-  <script src="js/presets.js?v=29"></script>
-  <script src="js/latex-generator.js?v=29"></script>
-  <script src="js/app.js?v=29"></script>
+  <script src="js/presets.js?v=30"></script>
+  <script src="js/latex-generator.js?v=30"></script>
+  <script src="js/app.js?v=30"></script>
 </body>
 </html>

@@ -3,8 +3,44 @@
  */
 
 document.addEventListener("DOMContentLoaded", () => {
+  // --- Blank Initial Exam Template ---
+  const BLANK_EXAM_TEMPLATE = {
+    metadata: {
+      institution: "Istanbul Technical University",
+      department: "Department of AI & Data Engineering",
+      course_code: "YZV 101E",
+      course_name: "Introduction to AI",
+      booklet_version: "A",
+      term: "2025-2026 Fall",
+      exam_type: "Midterm Exam",
+      duration: "90 mins.",
+      instructors: "Faculty Member",
+      date: "",
+      room: "",
+      instructions: [
+        "Write all answers in designated boxes."
+      ],
+      show_instructions: false,
+      show_logo: true,
+      show_booklet_version: true,
+      logo_path: "logo.jpg"
+    },
+    questions: [
+      {
+        id: "q1",
+        type: "box",
+        points: 25,
+        prompt: "Explain the main differences between supervised and unsupervised learning.",
+        box_height_cm: 7.0,
+        line_count: 6,
+        solution: "",
+        page_break_after: false
+      }
+    ]
+  };
+
   // --- App State ---
-  let examData = JSON.parse(JSON.stringify(EXAM_PRESETS.itu_data_structures.data));
+  let examData = JSON.parse(JSON.stringify(BLANK_EXAM_TEMPLATE));
   let showSolutions = false;
   let activeTab = "paper";
   let zoomMode = "auto"; // "auto" (fit width) or "manual"
@@ -60,8 +96,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // Modals
   const randomizerModal = document.getElementById("randomizerModal");
-  const questionBankModal = document.getElementById("questionBankModal");
-  const btnOpenQuestionBank = document.getElementById("btnOpenQuestionBank");
   const btnExecuteRandomize = document.getElementById("btnExecuteRandomize");
   const randomizerResultsArea = document.getElementById("randomizerResultsArea");
   const randomizerResultsList = document.getElementById("randomizerResultsList");
@@ -72,6 +106,7 @@ document.addEventListener("DOMContentLoaded", () => {
   // --- Initialize App ---
   function init() {
     bindEvents();
+    if (presetSelect) presetSelect.value = "blank";
     syncMetadataInputs();
     renderQuestionCards();
     updateTotalScore();
@@ -84,37 +119,7 @@ document.addEventListener("DOMContentLoaded", () => {
     presetSelect.addEventListener("change", (e) => {
       const val = e.target.value;
       if (val === "blank") {
-        examData = {
-          metadata: {
-            institution: "Istanbul Technical University",
-            department: "Department of AI & Data Engineering",
-            course_code: "YZV 101E",
-            course_name: "Introduction to AI",
-            booklet_version: "A",
-            term: "2025-2026 Fall",
-            exam_type: "Midterm Exam",
-            duration: "90 mins.",
-            instructors: "Faculty Member",
-            date: "",
-            room: "",
-            instructions: ["Write all answers in designated boxes."],
-            show_instructions: false,
-            show_logo: true,
-            logo_path: "logo.jpg"
-          },
-          questions: [
-            {
-              id: "q1",
-              type: "box",
-              points: 25,
-              prompt: "Explain the main differences between supervised and unsupervised learning.",
-              box_height_cm: 7.0,
-              line_count: 6,
-              solution: "",
-              page_break_after: false
-            }
-          ]
-        };
+        examData = JSON.parse(JSON.stringify(BLANK_EXAM_TEMPLATE));
       } else if (EXAM_PRESETS[val]) {
         examData = JSON.parse(JSON.stringify(EXAM_PRESETS[val].data));
       }
@@ -337,11 +342,6 @@ document.addEventListener("DOMContentLoaded", () => {
         printCombinedExams(list, filename);
       });
     }
-
-    btnOpenQuestionBank.addEventListener("click", () => {
-      renderQuestionBankModal();
-      questionBankModal.classList.add("is-open");
-    });
 
     document.querySelectorAll(".modal-close").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -1956,52 +1956,6 @@ document.addEventListener("DOMContentLoaded", () => {
     a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
-  }
-
-  // --- Render Question Bank Modal ---
-  function renderQuestionBankModal() {
-    const bankContent = document.getElementById("questionBankContent");
-    bankContent.innerHTML = "";
-
-    QUESTION_BANK.forEach(cat => {
-      const catDiv = document.createElement("div");
-      catDiv.style.marginBottom = "1.25rem";
-      catDiv.innerHTML = `<h4 style="font-family: var(--font-heading); font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; color: var(--itu-blue);"><i class="fa-solid fa-folder-open text-primary"></i> ${cat.category}</h4>`;
-
-      const listDiv = document.createElement("div");
-      listDiv.style.cssText = "display: flex; flex-direction: column; gap: 0.5rem;";
-
-      cat.items.forEach(qItem => {
-        const itemRow = document.createElement("div");
-        itemRow.style.cssText = "display: flex; align-items: center; justify-content: space-between; background: var(--bg-subtle); padding: 0.6rem 0.8rem; border-radius: var(--radius-sm); border: 1px solid var(--border-color);";
-        itemRow.innerHTML = `
-          <div>
-            <div style="font-weight: 700; font-size: 0.85rem;">${qItem.title}</div>
-            <div style="font-size: 0.75rem; color: var(--text-muted);">${qItem.points} Puan • ${qItem.type.toUpperCase()}</div>
-          </div>
-          <button class="btn btn-sm btn-primary btn-add-from-bank">
-            <i class="fa-solid fa-plus"></i> Sınava Ekle
-          </button>
-        `;
-
-        itemRow.querySelector(".btn-add-from-bank").addEventListener("click", () => {
-          const cloned = JSON.parse(JSON.stringify(qItem));
-          cloned.id = "q_" + Date.now();
-          delete cloned.title;
-          examData.questions.push(cloned);
-          renderQuestionCards();
-          updateTotalScore();
-          renderLivePreview();
-          questionBankModal.classList.remove("is-open");
-          if (window.confetti) confetti();
-        });
-
-        listDiv.appendChild(itemRow);
-      });
-
-      catDiv.appendChild(listDiv);
-      bankContent.appendChild(catDiv);
-    });
   }
 
   // --- Utility: Format Choice Label ---

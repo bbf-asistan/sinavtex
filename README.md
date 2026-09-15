@@ -100,7 +100,7 @@ python3 -m unittest discover -s tests
 │   ├── js/
 │   │   ├── app.js             # Reaktif arayüz ve KaTeX render mantığı
 │   │   ├── latex-generator.js # İstemci tarafı anlık LaTeX üretici
-│   │   └── presets.js         # İTÜ örnek dersleri ve Soru Bankası
+│   │   └── presets.js         # İTÜ hazır örnek ders şablonları
 │   └── assets/itu_logo.svg    # İTÜ amblemi
 ├── examples/
 │   ├── itu_data_structures.json
