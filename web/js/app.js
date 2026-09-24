@@ -397,20 +397,75 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // --- Collect Metadata From Form Inputs ---
+  function collectMetadataFromInputs() {
+    if (!examData.metadata) {
+      examData.metadata = JSON.parse(JSON.stringify(BLANK_EXAM_TEMPLATE.metadata));
+    }
+    if (metaInstitution) examData.metadata.institution = metaInstitution.value.trim();
+    if (metaDepartment) examData.metadata.department = metaDepartment.value.trim();
+    if (metaCourseCode) examData.metadata.course_code = metaCourseCode.value.trim();
+    if (metaBookletVersion) examData.metadata.booklet_version = metaBookletVersion.value.trim();
+    if (metaCourseName) examData.metadata.course_name = metaCourseName.value.trim();
+    if (metaTerm) examData.metadata.term = metaTerm.value.trim();
+    if (metaExamType) examData.metadata.exam_type = metaExamType.value.trim();
+    if (metaDuration) examData.metadata.duration = metaDuration.value.trim();
+    if (metaDate) examData.metadata.date = metaDate.value.trim();
+    if (metaInstructors) examData.metadata.instructors = metaInstructors.value.trim();
+    if (metaInstructions) {
+      examData.metadata.instructions = metaInstructions.value
+        .split("\n")
+        .map(l => l.trim())
+        .filter(l => l.length > 0);
+    }
+    if (metaLogoPath) {
+      examData.metadata.logo_path = metaLogoPath.value.trim() || "logo.jpg";
+    }
+  }
+
+  // --- Sanitize & Build Filename (dersin_adı_sınav_türü_akademik_dönem.json) ---
+  function sanitizeForFilename(str) {
+    if (!str) return "";
+    return str
+      .toString()
+      .replace(/[\/\\?%*:|"<>]/g, "")
+      .trim()
+      .replace(/\s+/g, "_");
+  }
+
+  function getExamExportFilename(meta, extension = "json") {
+    const m = meta || (examData && examData.metadata) || {};
+    const courseName = sanitizeForFilename(m.course_name || m.course_code || "Sinav");
+    const examType = sanitizeForFilename(m.exam_type || "Sinav");
+    const term = sanitizeForFilename(m.term || "");
+
+    const parts = [courseName, examType, term].filter(p => p && p.length > 0);
+    const baseName = parts.length > 0 ? parts.join("_") : "Sinav";
+    return `${baseName}.${extension}`;
+  }
+
   // --- Sync Metadata Form Inputs ---
   function syncMetadataInputs() {
     const meta = examData.metadata || {};
-    metaInstitution.value = meta.institution ?? "";
-    metaDepartment.value = meta.department ?? "";
-    metaCourseCode.value = meta.course_code ?? "";
-    metaBookletVersion.value = meta.booklet_version ?? "";
-    metaCourseName.value = meta.course_name ?? "";
-    metaTerm.value = meta.term ?? "";
-    metaExamType.value = meta.exam_type ?? "";
-    metaDuration.value = meta.duration ?? "";
-    metaDate.value = meta.date ?? "";
-    metaInstructors.value = meta.instructors ?? "";
-    metaInstructions.value = (meta.instructions || []).join("\n");
+    if (metaInstitution) metaInstitution.value = meta.institution ?? "";
+    if (metaDepartment) metaDepartment.value = meta.department ?? "";
+    if (metaCourseCode) metaCourseCode.value = meta.course_code ?? "";
+    if (metaBookletVersion) metaBookletVersion.value = meta.booklet_version ?? "";
+    if (metaCourseName) metaCourseName.value = meta.course_name ?? "";
+    if (metaTerm) metaTerm.value = meta.term ?? "";
+    if (metaExamType) metaExamType.value = meta.exam_type ?? "";
+    if (metaDuration) metaDuration.value = meta.duration ?? "";
+    if (metaDate) metaDate.value = meta.date ?? "";
+    if (metaInstructors) metaInstructors.value = meta.instructors ?? "";
+    if (metaInstructions) {
+      if (Array.isArray(meta.instructions)) {
+        metaInstructions.value = meta.instructions.join("\n");
+      } else if (typeof meta.instructions === "string") {
+        metaInstructions.value = meta.instructions;
+      } else {
+        metaInstructions.value = "";
+      }
+    }
     if (metaLogoPath) metaLogoPath.value = meta.logo_path || "logo.jpg";
     updateInstructionsButtonState();
     updateBookletButtonState();
@@ -1625,7 +1680,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-  <link rel="stylesheet" href="css/style.css?v=35">
+  <link rel="stylesheet" href="css/style.css?v=37">
   <style>
     body { background: #ffffff !important; margin: 0; padding: 0; }
     #paperPrintContainer { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
@@ -1707,7 +1762,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-  <link rel="stylesheet" href="css/style.css?v=35">
+  <link rel="stylesheet" href="css/style.css?v=37">
   <style>
     body { background: #ffffff !important; margin: 0; padding: 0; }
     #paperPrintContainer { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
@@ -1874,6 +1929,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // --- Download .tex File ---
   function downloadLatexFile() {
+    collectMetadataFromInputs();
     const examCopy = JSON.parse(JSON.stringify(examData));
     examCopy.show_solutions = showSolutions;
     const generator = new ClientLatexGenerator(examCopy);
@@ -1895,9 +1951,9 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // --- Export JSON Project ---
   function exportProjectJson() {
+    collectMetadataFromInputs();
     const jsonStr = JSON.stringify(examData, null, 2);
-    const courseCode = (examData.metadata.course_code || 'Exam').replace(/\s+/g, '_');
-    const filename = `${courseCode}_project.json`;
+    const filename = getExamExportFilename(examData.metadata, "json");
 
     const blob = new Blob([jsonStr], { type: "application/json;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -1910,15 +1966,36 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // --- Import JSON Project ---
   function importProjectJson(e) {
-    const file = e.target.files[0];
+    const file = e.target.files && e.target.files[0];
     if (!file) return;
 
     const reader = new FileReader();
     reader.onload = (event) => {
       try {
         const imported = JSON.parse(event.target.result);
-        if (imported.metadata && imported.questions) {
-          examData = imported;
+        if (imported && (imported.questions || Array.isArray(imported))) {
+          // If metadata is present in imported JSON, merge into examData.metadata
+          if (imported.metadata && typeof imported.metadata === "object") {
+            examData.metadata = Object.assign({}, BLANK_EXAM_TEMPLATE.metadata, imported.metadata);
+          }
+          if (Array.isArray(imported.questions)) {
+            examData.questions = imported.questions;
+          } else if (Array.isArray(imported)) {
+            examData.questions = imported;
+          }
+
+          // Update dropdown to display loaded project name
+          if (presetSelect) {
+            let customOpt = presetSelect.querySelector('option[value="custom_loaded"]');
+            if (!customOpt) {
+              customOpt = document.createElement("option");
+              customOpt.value = "custom_loaded";
+              presetSelect.appendChild(customOpt);
+            }
+            customOpt.textContent = `📁 ${file.name}`;
+            presetSelect.value = "custom_loaded";
+          }
+
           syncMetadataInputs();
           renderQuestionCards();
           updateTotalScore();
