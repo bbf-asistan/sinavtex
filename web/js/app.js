@@ -604,6 +604,10 @@ document.addEventListener("DOMContentLoaded", () => {
             </div>
             <textarea class="form-control q-code-snippet" style="font-family: var(--font-mono); font-size: 0.8rem; min-height: 80px;" placeholder="Kod bloğunu buraya girin...">${escapeHtml(q.code_snippet || '')}</textarea>
           </div>
+          <div class="form-group" style="margin-top: 0.5rem;">
+            <label class="form-label">Cevap Kutusu Yüksekliği: <strong>${q.box_height_cm || 6.0} cm</strong></label>
+            <input type="range" class="form-control q-box-height-range" min="2" max="18" step="0.5" value="${q.box_height_cm || 6.0}">
+          </div>
         `;
       } else if (q.type === "multipart") {
         const subpartsHtml = (q.subparts || []).map((sub, sIdx) => `
@@ -858,7 +862,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (heightRange) {
         heightRange.addEventListener("input", (e) => {
           q.box_height_cm = parseFloat(e.target.value);
-          card.querySelector("label strong").textContent = `${q.box_height_cm} cm`;
+          const valLabel = heightRange.closest(".form-group")?.querySelector("label strong") || card.querySelector("label strong");
+          if (valLabel) {
+            valLabel.textContent = `${q.box_height_cm} cm`;
+          }
           renderLivePreview();
         });
       }
@@ -868,7 +875,10 @@ document.addEventListener("DOMContentLoaded", () => {
       if (lineRange) {
         lineRange.addEventListener("input", (e) => {
           q.line_count = parseInt(e.target.value);
-          card.querySelector("label strong").textContent = `${q.line_count}`;
+          const valLabel = lineRange.closest(".form-group")?.querySelector("label strong") || card.querySelector("label strong");
+          if (valLabel) {
+            valLabel.textContent = `${q.line_count}`;
+          }
           renderLivePreview();
         });
       }

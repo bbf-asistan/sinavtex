@@ -252,6 +252,31 @@ class TestGenerator(unittest.TestCase):
         self.assertIn(r"\textbf{Question 1. (25 pts.)} Consider the circuit diagram:", latex_left)
         self.assertIn(r"\includegraphics[width=6.0cm,keepaspectratio]{circuit.png}", latex_left)
 
+    def test_code_question_box_height(self):
+        q_code = Question(
+            id="q_code",
+            type=QuestionType.CODE,
+            points=15,
+            prompt="What is the output of the following Python snippet?",
+            code_snippet="def foo(x):\n    return x * 2\nprint(foo(5))",
+            code_language="python",
+            box_height_cm=5.5,
+            solution="Output is 10"
+        )
+        exam = Exam(questions=[q_code])
+        # Student version
+        latex_stu = LatexGenerator(exam).generate()
+        self.assertIn(r"\begin{lstlisting}[language=python]", latex_stu)
+        self.assertIn(r"def foo(x):", latex_stu)
+        self.assertIn(r"\begin{tcolorbox}[height=5.5cm]", latex_stu)
+        self.assertNotIn("Output is 10", latex_stu)
+
+        # Solution version
+        exam.show_solutions = True
+        latex_sol = LatexGenerator(exam).generate()
+        self.assertIn(r"\begin{tcolorbox}[height=5.5cm]", latex_sol)
+        self.assertIn("Output is 10", latex_sol)
+
 
 if __name__ == "__main__":
     unittest.main()
