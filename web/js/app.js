@@ -1463,6 +1463,19 @@ document.addEventListener("DOMContentLoaded", () => {
       const qDiv = document.createElement("div");
       qDiv.innerHTML = buildSingleQuestionHtml(q, idx + 1, isSolutions);
       testContainer.appendChild(qDiv);
+      if (window.renderMathInElement) {
+        try {
+          renderMathInElement(qDiv, {
+            delimiters: [
+              { left: "$$", right: "$$", display: true },
+              { left: "$", right: "$", display: false },
+              { left: "\\(", right: "\\)", display: false },
+              { left: "\\[", right: "\\]", display: true }
+            ],
+            throwOnError: false
+          });
+        } catch (_) {}
+      }
       const qEl = qDiv.firstElementChild || qDiv;
       const h = (qEl.getBoundingClientRect().height + 16) * pxToMm;
       testContainer.removeChild(qDiv);
@@ -1612,7 +1625,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-  <link rel="stylesheet" href="css/style.css?v=29">
+  <link rel="stylesheet" href="css/style.css?v=35">
   <style>
     body { background: #ffffff !important; margin: 0; padding: 0; }
     #paperPrintContainer { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
@@ -1694,7 +1707,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-  <link rel="stylesheet" href="css/style.css?v=29">
+  <link rel="stylesheet" href="css/style.css?v=35">
   <style>
     body { background: #ffffff !important; margin: 0; padding: 0; }
     #paperPrintContainer { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
