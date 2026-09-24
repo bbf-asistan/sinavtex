@@ -423,7 +423,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
-  // --- Sanitize & Build Filename (dersin_adı_sınav_türü_akademik_dönem.json) ---
+  // --- Sanitize & Build Filename (ders_kodu_sınav_türü_akademik_dönem.json) ---
   function sanitizeForFilename(str) {
     if (!str) return "";
     return str
@@ -435,11 +435,11 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function getExamExportFilename(meta, extension = "json") {
     const m = meta || (examData && examData.metadata) || {};
-    const courseName = sanitizeForFilename(m.course_name || m.course_code || "Sinav");
+    const courseCode = sanitizeForFilename(m.course_code || m.course_name || "Sinav");
     const examType = sanitizeForFilename(m.exam_type || "Sinav");
     const term = sanitizeForFilename(m.term || "");
 
-    const parts = [courseName, examType, term].filter(p => p && p.length > 0);
+    const parts = [courseCode, examType, term].filter(p => p && p.length > 0);
     const baseName = parts.length > 0 ? parts.join("_") : "Sinav";
     return `${baseName}.${extension}`;
   }
@@ -1680,7 +1680,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-  <link rel="stylesheet" href="css/style.css?v=37">
+  <link rel="stylesheet" href="css/style.css?v=38">
   <style>
     body { background: #ffffff !important; margin: 0; padding: 0; }
     #paperPrintContainer { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
@@ -1762,7 +1762,7 @@ document.addEventListener("DOMContentLoaded", () => {
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700;800&display=swap">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
-  <link rel="stylesheet" href="css/style.css?v=37">
+  <link rel="stylesheet" href="css/style.css?v=38">
   <style>
     body { background: #ffffff !important; margin: 0; padding: 0; }
     #paperPrintContainer { display: block !important; width: 210mm !important; margin: 0 !important; padding: 0 !important; background: transparent !important; box-shadow: none !important; }
