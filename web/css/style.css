@@ -889,6 +889,8 @@ input:checked + .slider:before {
 /* Paper Questions */
 .paper-question {
   margin-bottom: 16px;
+  page-break-inside: avoid;
+  break-inside: avoid;
 }
 
 .paper-q-title {
@@ -1179,5 +1181,10 @@ input:checked + .slider:before {
     page-break-after: auto !important;
     break-after: auto !important;
     margin-bottom: 0 !important;
+  }
+
+  .paper-question {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
   }
 }

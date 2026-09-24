@@ -1106,6 +1106,374 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   }
 
+  // --- Page HTML Construction Helpers ---
+  function buildPage1HeaderHtml(meta, questions, totalPts) {
+    const inst = escapeHtml(meta.institution || "");
+    const dept = escapeHtml(meta.department || "");
+    const instDept = [inst, dept].filter(Boolean).join(" — ");
+
+    const courseCode = escapeHtml(meta.course_code || "");
+    const courseName = escapeHtml(meta.course_name || "");
+    const courseCodeName = [courseCode, courseName].filter(Boolean).join(" ");
+
+    const bookletVer = escapeHtml(meta.booklet_version || "");
+    const term = escapeHtml(meta.term || "");
+    const examType = escapeHtml(meta.exam_type || "");
+    const duration = escapeHtml(meta.duration || "");
+    const date = escapeHtml(meta.date || "");
+    const instructors = escapeHtml(meta.instructors || "");
+
+    const qCols = questions.map((_, i) => `<th>${i + 1}</th>`).join("");
+    const ptCols = questions.map(q => `<td class="paper-grades-pt-cell">/ ${q.points || 0}</td>`).join("");
+
+    const isLogoVisible = meta.show_logo !== false;
+    const isBookletVisible = meta.show_booklet_version !== false;
+
+    let logoCellHtml = "";
+    if (isLogoVisible) {
+      let logoSrc = meta.logo_url || meta.logo_path || "assets/logo.jpg";
+      if (!logoSrc.startsWith("data:") && !logoSrc.startsWith("http") && !logoSrc.startsWith("assets/")) {
+        logoSrc = "assets/" + logoSrc;
+      }
+      logoCellHtml = `
+        <td class="paper-logo-cell" rowspan="2">
+          <img src="${escapeHtml(logoSrc)}" alt="Logo" class="paper-logo-img">
+        </td>
+      `;
+    }
+
+    let bookletCellHtml = "";
+    if (isBookletVisible) {
+      bookletCellHtml = `
+        <td class="paper-booklet-box" rowspan="2">
+          ${bookletVer || '&nbsp;'}
+        </td>
+      `;
+    }
+
+    let colCount = 1;
+    if (isLogoVisible) colCount++;
+    if (isBookletVisible) colCount++;
+
+    return `
+      <!-- Page 1 ITU Official Header -->
+      <table class="paper-header-table">
+        <tr>
+          ${logoCellHtml}
+          <td>
+            <div class="paper-title-dept">${instDept || '&nbsp;'}</div>
+            <div class="paper-course-code">${courseCodeName || '&nbsp;'}</div>
+          </td>
+          ${bookletCellHtml}
+        </tr>
+        <tr>
+          <td class="paper-meta-row">
+            <div class="paper-meta-split">
+              <span class="paper-meta-item">${term || '&nbsp;'}</span>
+              <span class="paper-meta-divider"></span>
+              <span class="paper-meta-item">${examType || '&nbsp;'}</span>
+              <span class="paper-meta-divider"></span>
+              <span class="paper-meta-item">${duration || '&nbsp;'}</span>
+              <span class="paper-meta-divider"></span>
+              <span class="paper-meta-item">${date || '&nbsp;'}</span>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td colspan="${colCount}" class="paper-meta-row" style="border-top: 1px solid #000;">
+            <strong>Professor(s):</strong> ${instructors}
+          </td>
+        </tr>
+      </table>
+
+      <!-- Student Name / ID / Signature Box -->
+      <table class="paper-student-table">
+        <tr>
+          <td style="width: 45%;"><strong>Name:</strong></td>
+          <td style="width: 25%;"><strong>ID:</strong></td>
+          <td style="width: 30%;"><strong>Signature:</strong></td>
+        </tr>
+      </table>
+
+      <!-- Dynamic Points Table -->
+      <table class="paper-grades-table">
+        <tr>
+          <th class="paper-grades-label">Question</th>
+          ${qCols}
+          <th>Total</th>
+        </tr>
+        <tr>
+          <td class="paper-grades-label" style="font-weight: bold;">Point</td>
+          ${ptCols}
+          <td class="paper-grades-pt-cell" style="font-weight: bold;">/ ${totalPts}</td>
+        </tr>
+      </table>
+
+      ${meta.show_instructions && meta.instructions && meta.instructions.length > 0 ? `
+        <!-- Exam Instructions Box -->
+        <div class="paper-instructions-box">
+          <div class="paper-instructions-title">Instructions:</div>
+          <ul class="paper-instructions-list">
+            ${meta.instructions.filter(l => l.trim().length > 0).map(l => `<li>${escapeHtml(l.trim())}</li>`).join("")}
+          </ul>
+        </div>
+      ` : ''}
+    `;
+  }
+
+  function buildSubsequentHeaderHtml(meta) {
+    const inst = escapeHtml(meta.institution || "");
+    const dept = escapeHtml(meta.department || "");
+    const instDept = [inst, dept].filter(Boolean).join(" — ");
+
+    return `
+      <div class="paper-subsequent-header">
+        <div class="paper-sub-inst-title">${instDept || '&nbsp;'}</div>
+        <table class="paper-student-table">
+          <tr>
+            <td style="width: 45%;"><strong>Name:</strong></td>
+            <td style="width: 25%;"><strong>ID:</strong></td>
+            <td style="width: 30%;"><strong>Signature:</strong></td>
+          </tr>
+        </table>
+      </div>
+    `;
+  }
+
+  function buildSingleQuestionHtml(q, qNum, isSolutions) {
+    let bodyHtml = "";
+
+    if (q.type === "box") {
+      const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
+      bodyHtml = `
+        <div class="paper-q-box" style="height: ${hCm * 10}mm;">
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+        </div>
+      `;
+    } else if (q.type === "lines") {
+      const count = parseInt(q.line_count) || 6;
+      const lines = Array(count).fill('<div class="paper-line"></div>').join("");
+      bodyHtml = `
+        <div class="paper-q-lines">
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+          ${lines}
+        </div>
+      `;
+    } else if (q.type === "dotted") {
+      const count = parseInt(q.line_count) || 6;
+      const lines = Array(count).fill('<div class="paper-dotted-line"></div>').join("");
+      bodyHtml = `
+        <div class="paper-q-lines">
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+          ${lines}
+        </div>
+      `;
+    } else if (q.type === "grid") {
+      const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
+      bodyHtml = `
+        <div class="paper-grid-box" style="height: ${hCm * 10}mm;">
+          ${isSolutions && q.solution ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+        </div>
+      `;
+    } else if (q.type === "mcq") {
+      const choiceFmt = q.choice_format || "(A)";
+      const choices = (q.choices || []).map((c, cIdx) => {
+        let lbl = formatChoiceLabel(cIdx, choiceFmt);
+        if (lbl.startsWith("[ ]")) {
+          const rem = lbl.substring(3).trim();
+          lbl = `<span style="font-family: monospace; font-weight: bold; margin-right: 4px;">[&nbsp;&nbsp;&nbsp;]</span>` + (rem ? escapeHtml(rem) : "");
+        }
+        const isCorrect = isSolutions && c.is_correct;
+        return `
+          <div style="margin: 5px 0; ${isCorrect ? 'font-weight: bold; color: #003399;' : ''}">
+            ${lbl} ${escapeHtml(c.text)} ${isCorrect ? '<span style="color:#003399; margin-left: 4px;">[✓]</span>' : ''}
+          </div>
+        `;
+      }).join("");
+      bodyHtml = `
+        <div style="margin-left: 8px;">${choices}</div>
+        ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+      `;
+    } else if (q.type === "tf") {
+      const rows = (q.tf_statements || []).map(s => {
+        let ans = "";
+        if (isSolutions) {
+          ans = `<strong style="color: #003399;">[${s.is_correct ? 'TRUE' : 'FALSE'}]</strong> `;
+        }
+        return `
+          <div style="margin: 6px 0;">
+            <span style="font-family: monospace; font-weight: bold; margin-right: 8px;">[&nbsp;&nbsp;&nbsp;]</span>
+            ${ans}${escapeHtml(s.statement)}
+          </div>
+        `;
+      }).join("");
+      bodyHtml = `
+        <div style="margin-left: 4px;">${rows}</div>
+        ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+      `;
+    } else if (q.type === "multipart") {
+      const subparts = (q.subparts || []).map(sub => {
+        const hCm = Math.max(2.0, parseFloat(sub.box_height_cm) || 4.0);
+        return `
+          <div style="margin: 10px 0;">
+            <div><strong>(${sub.label})</strong> <strong>(${sub.points} pts.)</strong> ${escapeHtml(sub.prompt)}</div>
+            <div class="paper-q-box" style="height: ${hCm * 10}mm;">
+              ${isSolutions && sub.solution ? `<div class="paper-solution-box"><strong>[Solution (${sub.label})]:</strong><br>${escapeHtml(sub.solution)}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join("");
+      bodyHtml = `<div>${subparts}</div>`;
+    } else if (q.type === "code") {
+      const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
+      bodyHtml = `
+        <pre style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px; font-family: monospace; font-size: 9pt; margin: 6px 0;">${escapeHtml(q.code_snippet || '')}</pre>
+        <div class="paper-q-box" style="height: ${hCm * 10}mm;">
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+        </div>
+      `;
+    } else if (q.type === "essay") {
+      const hCm = Math.max(4.0, parseFloat(q.box_height_cm) || 8.0);
+      bodyHtml = `
+        <div class="paper-q-box" style="height: ${hCm * 10}mm;">
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Grading Rubric & Model Answer]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+        </div>
+      `;
+    }
+
+    let imageHtml = "";
+    const imgSrc = q.image_url || q.image_path;
+    const imgPos = (q.image_position || "bottom").toLowerCase();
+
+    if (imgSrc) {
+      const widthCm = Math.max(1.0, Math.min(18.0, parseFloat(q.image_width_cm) || 6.0));
+      const captionHtml = q.image_caption ? `<div class="paper-q-image-caption">${escapeHtml(q.image_caption)}</div>` : "";
+      imageHtml = `
+        <div class="paper-q-image-block">
+          <img src="${escapeHtml(imgSrc)}" alt="Figure" class="paper-q-image" style="max-width: ${widthCm}cm; max-height: 12cm;">
+          ${captionHtml}
+        </div>
+      `;
+    }
+
+    if (imgSrc && (imgPos === "left" || imgPos === "right")) {
+      const sideWidthCm = Math.min(9.0, Math.max(2.0, parseFloat(q.image_width_cm) || 6.0));
+      const captionHtml = q.image_caption ? `<div class="paper-q-image-caption">${escapeHtml(q.image_caption)}</div>` : "";
+      const sideImgHtml = `
+        <div class="paper-q-image-block" style="width: ${sideWidthCm}cm; max-width: 48%; flex-shrink: 0; margin: 0; text-align: center;">
+          <img src="${escapeHtml(imgSrc)}" alt="Figure" class="paper-q-image" style="max-width: 100%; max-height: 10cm;">
+          ${captionHtml}
+        </div>
+      `;
+      const textBlockHtml = `
+        <div style="flex: 1; min-width: 0;">
+          <strong>Question ${qNum}. (${q.points} pts.)</strong> ${escapeHtml(q.prompt)}
+        </div>
+      `;
+
+      const headerPromptHtml = imgPos === "right"
+        ? `<div style="display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px;">${textBlockHtml}${sideImgHtml}</div>`
+        : `<div style="display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px;">${sideImgHtml}${textBlockHtml}</div>`;
+
+      return `
+        <div class="paper-question">
+          ${headerPromptHtml}
+          ${bodyHtml}
+        </div>
+      `;
+    } else if (imgSrc && imgPos === "top") {
+      return `
+        <div class="paper-question">
+          <div class="paper-q-title" style="margin-bottom: 4px;">
+            <strong>Question ${qNum}. (${q.points} pts.)</strong>
+          </div>
+          ${imageHtml}
+          ${q.prompt ? `<div style="margin-bottom: 8px;">${escapeHtml(q.prompt)}</div>` : ''}
+          ${bodyHtml}
+        </div>
+      `;
+    } else {
+      // bottom (default)
+      return `
+        <div class="paper-question">
+          <div class="paper-q-title">
+            <strong>Question ${qNum}. (${q.points} pts.)</strong> ${escapeHtml(q.prompt)}
+          </div>
+          ${imageHtml}
+          ${bodyHtml}
+        </div>
+      `;
+    }
+  }
+
+  function buildFooterHtml(meta, pageNum, totalPageCount) {
+    const courseCode = escapeHtml(meta.course_code || "");
+    const courseName = escapeHtml(meta.course_name || "");
+    const courseCodeName = [courseCode, courseName].filter(Boolean).join(" ");
+    const term = escapeHtml(meta.term || "");
+    const examType = escapeHtml(meta.exam_type || "");
+
+    const footerParts = [];
+    if (courseCodeName) footerParts.push(courseCodeName);
+    if (term) footerParts.push(term);
+    if (examType) footerParts.push(examType);
+    const footerLeft = footerParts.join(" / ");
+
+    return `
+      <div class="paper-footer">
+        <span>${footerLeft}</span>
+        <span>${pageNum}/${totalPageCount}</span>
+      </div>
+    `;
+  }
+
+  // --- Real DOM Measurement for Pixel-Perfect A4 Pagination ---
+  function measureExamElements(meta, questions, totalPts, isSolutions) {
+    if (typeof document === "undefined" || !document.body) {
+      return {
+        header1H: 52,
+        header2H: 15,
+        qHeights: questions.map(() => 80)
+      };
+    }
+
+    const testContainer = document.createElement("div");
+    testContainer.className = "paper-page";
+    testContainer.style.cssText = "position: absolute; left: -9999px; top: 0; width: 210mm; min-height: 0; height: auto; padding: 20mm 18mm 22mm 18mm; box-sizing: border-box; visibility: hidden; pointer-events: none; transform: none;";
+    document.body.appendChild(testContainer);
+
+    const pxToMm = 25.4 / 96;
+
+    // Measure Page 1 Header
+    const h1Div = document.createElement("div");
+    h1Div.innerHTML = buildPage1HeaderHtml(meta, questions, totalPts);
+    testContainer.appendChild(h1Div);
+    const header1H = h1Div.getBoundingClientRect().height * pxToMm;
+    testContainer.removeChild(h1Div);
+
+    // Measure Page 2+ Header
+    const h2Div = document.createElement("div");
+    h2Div.innerHTML = buildSubsequentHeaderHtml(meta);
+    testContainer.appendChild(h2Div);
+    const header2H = h2Div.getBoundingClientRect().height * pxToMm;
+    testContainer.removeChild(h2Div);
+
+    // Measure Questions
+    const qHeights = questions.map((q, idx) => {
+      const qDiv = document.createElement("div");
+      qDiv.innerHTML = buildSingleQuestionHtml(q, idx + 1, isSolutions);
+      testContainer.appendChild(qDiv);
+      const qEl = qDiv.firstElementChild || qDiv;
+      const h = (qEl.getBoundingClientRect().height + 16) * pxToMm;
+      testContainer.removeChild(qDiv);
+      return h;
+    });
+
+    document.body.removeChild(testContainer);
+
+    return { header1H, header2H, qHeights };
+  }
+
   // --- Helper to Build Authentic Paper Pages Fragment ---
   function buildExamPaperFragment(targetExamData, isSolutions) {
     const fragment = document.createDocumentFragment();
@@ -1119,13 +1487,35 @@ document.addEventListener("DOMContentLoaded", () => {
     });
     const totalPts = questions.reduce((acc, q) => acc + (parseInt(q.points) || 0), 0);
 
-    // Group questions into simulated pages based on `page_break_after`
+    // Measure actual rendered DOM heights with zero guessing
+    const { header1H, header2H, qHeights } = measureExamElements(meta, questions, totalPts, isSolutions);
+
+    // Exact usable A4 height: 297mm - 20mm (top padding) - 22mm (bottom padding) = 255mm
+    const USABLE_PAGE_HEIGHT_MM = 255;
     const pages = [];
     let currentPage = [];
+    let currentUsedHeightMm = header1H;
 
     questions.forEach((q, idx) => {
+      const qHeight = qHeights[idx] || 75;
+      const isFirstOnPage = (currentPage.length === 0);
+
+      // Break page only if adding this question overflows the full 255mm printable page
+      if (!isFirstOnPage && (currentUsedHeightMm + qHeight > USABLE_PAGE_HEIGHT_MM)) {
+        pages.push([...currentPage]);
+        currentPage = [];
+        currentUsedHeightMm = header2H;
+      }
+
       currentPage.push({ question: q, index: idx });
-      if (q.page_break_after || idx === questions.length - 1) {
+      currentUsedHeightMm += qHeight;
+
+      // If user explicitly checked page_break_after or this is the last question
+      if (q.page_break_after) {
+        pages.push([...currentPage]);
+        currentPage = [];
+        currentUsedHeightMm = header2H;
+      } else if (idx === questions.length - 1) {
         pages.push([...currentPage]);
         currentPage = [];
       }
@@ -1146,312 +1536,15 @@ document.addEventListener("DOMContentLoaded", () => {
       const pageDiv = document.createElement("div");
       pageDiv.className = "paper-page";
 
-      // Prepare metadata strings without fallback placeholders
-      const inst = escapeHtml(meta.institution || "");
-      const dept = escapeHtml(meta.department || "");
-      const instDept = [inst, dept].filter(Boolean).join(" — ");
+      const headerHtml = (pageNum === 1)
+        ? buildPage1HeaderHtml(meta, questions, totalPts)
+        : buildSubsequentHeaderHtml(meta);
 
-      const courseCode = escapeHtml(meta.course_code || "");
-      const courseName = escapeHtml(meta.course_name || "");
-      const courseCodeName = [courseCode, courseName].filter(Boolean).join(" ");
-
-      const bookletVer = escapeHtml(meta.booklet_version || "");
-      const term = escapeHtml(meta.term || "");
-      const examType = escapeHtml(meta.exam_type || "");
-      const duration = escapeHtml(meta.duration || "");
-      const date = escapeHtml(meta.date || "");
-      const instructors = escapeHtml(meta.instructors || "");
-
-      // Header for Page 1 vs Page 2+
-      let headerHtml = "";
-      if (pageNum === 1) {
-        // Dynamic Points Table Columns
-        const qCols = questions.map((_, i) => `<th>${i + 1}</th>`).join("");
-        const ptCols = questions.map(q => `<td class="paper-grades-pt-cell">/ ${q.points || 0}</td>`).join("");
-
-        const isLogoVisible = meta.show_logo !== false;
-        const isBookletVisible = meta.show_booklet_version !== false;
-
-        let logoCellHtml = "";
-        if (isLogoVisible) {
-          let logoSrc = meta.logo_url || meta.logo_path || "assets/logo.jpg";
-          if (!logoSrc.startsWith("data:") && !logoSrc.startsWith("http") && !logoSrc.startsWith("assets/")) {
-            logoSrc = "assets/" + logoSrc;
-          }
-          logoCellHtml = `
-            <td class="paper-logo-cell" rowspan="2">
-              <img src="${escapeHtml(logoSrc)}" alt="Logo" class="paper-logo-img">
-            </td>
-          `;
-        }
-
-        let bookletCellHtml = "";
-        if (isBookletVisible) {
-          bookletCellHtml = `
-            <td class="paper-booklet-box" rowspan="2">
-              ${bookletVer || '&nbsp;'}
-            </td>
-          `;
-        }
-
-        let colCount = 1;
-        if (isLogoVisible) colCount++;
-        if (isBookletVisible) colCount++;
-
-        headerHtml = `
-          <!-- Page 1 ITU Official Header -->
-          <table class="paper-header-table">
-            <tr>
-              ${logoCellHtml}
-              <td>
-                <div class="paper-title-dept">${instDept || '&nbsp;'}</div>
-                <div class="paper-course-code">${courseCodeName || '&nbsp;'}</div>
-              </td>
-              ${bookletCellHtml}
-            </tr>
-            <tr>
-              <td class="paper-meta-row">
-                <div class="paper-meta-split">
-                  <span class="paper-meta-item">${term || '&nbsp;'}</span>
-                  <span class="paper-meta-divider"></span>
-                  <span class="paper-meta-item">${examType || '&nbsp;'}</span>
-                  <span class="paper-meta-divider"></span>
-                  <span class="paper-meta-item">${duration || '&nbsp;'}</span>
-                  <span class="paper-meta-divider"></span>
-                  <span class="paper-meta-item">${date || '&nbsp;'}</span>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <td colspan="${colCount}" class="paper-meta-row" style="border-top: 1px solid #000;">
-                <strong>Professor(s):</strong> ${instructors}
-              </td>
-            </tr>
-          </table>
-
-          <!-- Student Name / ID / Signature Box -->
-          <table class="paper-student-table">
-            <tr>
-              <td style="width: 45%;"><strong>Name:</strong></td>
-              <td style="width: 25%;"><strong>ID:</strong></td>
-              <td style="width: 30%;"><strong>Signature:</strong></td>
-            </tr>
-          </table>
-
-          <!-- Dynamic Points Table -->
-          <table class="paper-grades-table">
-            <tr>
-              <th class="paper-grades-label">Question</th>
-              ${qCols}
-              <th>Total</th>
-            </tr>
-            <tr>
-              <td class="paper-grades-label" style="font-weight: bold;">Point</td>
-              ${ptCols}
-              <td class="paper-grades-pt-cell" style="font-weight: bold;">/ ${totalPts}</td>
-            </tr>
-          </table>
-
-          ${meta.show_instructions && meta.instructions && meta.instructions.length > 0 ? `
-            <!-- Exam Instructions Box -->
-            <div class="paper-instructions-box">
-              <div class="paper-instructions-title">Instructions:</div>
-              <ul class="paper-instructions-list">
-                ${meta.instructions.filter(l => l.trim().length > 0).map(l => `<li>${escapeHtml(l.trim())}</li>`).join("")}
-              </ul>
-            </div>
-          ` : ''}
-        `;
-      } else {
-        // Page 2+ Subsequent Header with Student Bar
-        headerHtml = `
-          <div class="paper-subsequent-header">
-            <div class="paper-sub-inst-title">${instDept || '&nbsp;'}</div>
-            <table class="paper-student-table">
-              <tr>
-                <td style="width: 45%;"><strong>Name:</strong></td>
-                <td style="width: 25%;"><strong>ID:</strong></td>
-                <td style="width: 30%;"><strong>Signature:</strong></td>
-              </tr>
-            </table>
-          </div>
-        `;
-      }
-
-      // Questions on this page
       const questionsHtml = pageQuestions.map(({ question: q, index: qIdx }) => {
-        const qNum = qIdx + 1;
-        let bodyHtml = "";
-
-        if (q.type === "box") {
-          const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
-          bodyHtml = `
-            <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-              ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
-            </div>
-          `;
-        } else if (q.type === "lines") {
-          const count = parseInt(q.line_count) || 6;
-          const lines = Array(count).fill('<div class="paper-line"></div>').join("");
-          bodyHtml = `
-            <div class="paper-q-lines">
-              ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
-              ${lines}
-            </div>
-          `;
-        } else if (q.type === "dotted") {
-          const count = parseInt(q.line_count) || 6;
-          const lines = Array(count).fill('<div class="paper-dotted-line"></div>').join("");
-          bodyHtml = `
-            <div class="paper-q-lines">
-              ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
-              ${lines}
-            </div>
-          `;
-        } else if (q.type === "grid") {
-          const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
-          bodyHtml = `
-            <div class="paper-grid-box" style="height: ${hCm * 10}mm;">
-              ${isSolutions && q.solution ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
-            </div>
-          `;
-        } else if (q.type === "mcq") {
-          const choiceFmt = q.choice_format || "(A)";
-          const choices = (q.choices || []).map((c, cIdx) => {
-            let lbl = formatChoiceLabel(cIdx, choiceFmt);
-            if (lbl.startsWith("[ ]")) {
-              const rem = lbl.substring(3).trim();
-              lbl = `<span style="font-family: monospace; font-weight: bold; margin-right: 4px;">[&nbsp;&nbsp;&nbsp;]</span>` + (rem ? escapeHtml(rem) : "");
-            }
-            const isCorrect = isSolutions && c.is_correct;
-            return `
-              <div style="margin: 5px 0; ${isCorrect ? 'font-weight: bold; color: #003399;' : ''}">
-                ${lbl} ${escapeHtml(c.text)} ${isCorrect ? '<span style="color:#003399; margin-left: 4px;">[✓]</span>' : ''}
-              </div>
-            `;
-          }).join("");
-          bodyHtml = `
-            <div style="margin-left: 8px;">${choices}</div>
-            ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
-          `;
-        } else if (q.type === "tf") {
-          const rows = (q.tf_statements || []).map(s => {
-            let ans = "";
-            if (isSolutions) {
-              ans = `<strong style="color: #003399;">[${s.is_correct ? 'TRUE' : 'FALSE'}]</strong> `;
-            }
-            return `
-              <div style="margin: 6px 0;">
-                <span style="font-family: monospace; font-weight: bold; margin-right: 8px;">[&nbsp;&nbsp;&nbsp;]</span>
-                ${ans}${escapeHtml(s.statement)}
-              </div>
-            `;
-          }).join("");
-          bodyHtml = `
-            <div style="margin-left: 4px;">${rows}</div>
-            ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
-          `;
-        } else if (q.type === "multipart") {
-          const subparts = (q.subparts || []).map(sub => {
-            const hCm = Math.max(2.0, parseFloat(sub.box_height_cm) || 4.0);
-            return `
-              <div style="margin: 10px 0;">
-                <div><strong>(${sub.label})</strong> <strong>(${sub.points} pts.)</strong> ${escapeHtml(sub.prompt)}</div>
-                <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-                  ${isSolutions && sub.solution ? `<div class="paper-solution-box"><strong>[Solution (${sub.label})]:</strong><br>${escapeHtml(sub.solution)}</div>` : ''}
-                </div>
-              </div>
-            `;
-          }).join("");
-          bodyHtml = `<div>${subparts}</div>`;
-        } else if (q.type === "code") {
-          const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
-          bodyHtml = `
-            <pre style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px; font-family: monospace; font-size: 9pt; margin: 6px 0;">${escapeHtml(q.code_snippet || '')}</pre>
-            <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-              ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
-            </div>
-          `;
-        }
-
-        let imageHtml = "";
-        const imgSrc = q.image_url || q.image_path;
-        const imgPos = (q.image_position || "bottom").toLowerCase();
-
-        if (imgSrc) {
-          const widthCm = Math.max(1.0, Math.min(18.0, parseFloat(q.image_width_cm) || 6.0));
-          const captionHtml = q.image_caption ? `<div class="paper-q-image-caption">${escapeHtml(q.image_caption)}</div>` : "";
-          imageHtml = `
-            <div class="paper-q-image-block">
-              <img src="${escapeHtml(imgSrc)}" alt="Figure" class="paper-q-image" style="max-width: ${widthCm}cm; max-height: 12cm;">
-              ${captionHtml}
-            </div>
-          `;
-        }
-
-        if (imgSrc && (imgPos === "left" || imgPos === "right")) {
-          const sideWidthCm = Math.min(9.0, Math.max(2.0, parseFloat(q.image_width_cm) || 6.0));
-          const captionHtml = q.image_caption ? `<div class="paper-q-image-caption">${escapeHtml(q.image_caption)}</div>` : "";
-          const sideImgHtml = `
-            <div class="paper-q-image-block" style="width: ${sideWidthCm}cm; max-width: 48%; flex-shrink: 0; margin: 0; text-align: center;">
-              <img src="${escapeHtml(imgSrc)}" alt="Figure" class="paper-q-image" style="max-width: 100%; max-height: 10cm;">
-              ${captionHtml}
-            </div>
-          `;
-          const textBlockHtml = `
-            <div style="flex: 1; min-width: 0;">
-              <strong>Question ${qNum}. (${q.points} pts.)</strong> ${escapeHtml(q.prompt)}
-            </div>
-          `;
-
-          const headerPromptHtml = imgPos === "right"
-            ? `<div style="display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px;">${textBlockHtml}${sideImgHtml}</div>`
-            : `<div style="display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px;">${sideImgHtml}${textBlockHtml}</div>`;
-
-          return `
-            <div class="paper-question">
-              ${headerPromptHtml}
-              ${bodyHtml}
-            </div>
-          `;
-        } else if (imgSrc && imgPos === "top") {
-          return `
-            <div class="paper-question">
-              <div class="paper-q-title" style="margin-bottom: 4px;">
-                <strong>Question ${qNum}. (${q.points} pts.)</strong>
-              </div>
-              ${imageHtml}
-              ${q.prompt ? `<div style="margin-bottom: 8px;">${escapeHtml(q.prompt)}</div>` : ''}
-              ${bodyHtml}
-            </div>
-          `;
-        } else {
-          // bottom (default)
-          return `
-            <div class="paper-question">
-              <div class="paper-q-title">
-                <strong>Question ${qNum}. (${q.points} pts.)</strong> ${escapeHtml(q.prompt)}
-              </div>
-              ${imageHtml}
-              ${bodyHtml}
-            </div>
-          `;
-        }
+        return buildSingleQuestionHtml(q, qIdx + 1, isSolutions);
       }).join("");
 
-      // Running Footer
-      const footerParts = [];
-      if (courseCodeName) footerParts.push(courseCodeName);
-      if (term) footerParts.push(term);
-      if (examType) footerParts.push(examType);
-      const footerLeft = footerParts.join(" / ");
-
-      const footerHtml = `
-        <div class="paper-footer">
-          <span>${footerLeft}</span>
-          <span>${pageNum}/${totalPageCount}</span>
-        </div>
-      `;
+      const footerHtml = buildFooterHtml(meta, pageNum, totalPageCount);
 
       pageDiv.innerHTML = headerHtml + questionsHtml + footerHtml;
       wrapperDiv.appendChild(pageDiv);
