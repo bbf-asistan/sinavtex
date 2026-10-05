@@ -2,6 +2,9 @@
 
 İstanbul Teknik Üniversitesi (İTÜ) sınav formatına %100 uyumlu, zengin ve modern web tabanlı bir Sınav Oluşturucu Stüdyosu ve Python LaTeX üretim motoru.
 
+🌐 **Canlı Web Uygulaması**: [https://bbf-asistan.github.io/sinavtex/](https://bbf-asistan.github.io/sinavtex/)  
+📦 **GitHub Deposu**: [https://github.com/bbf-asistan/sinavtex](https://github.com/bbf-asistan/sinavtex)
+
 ---
 
 ## 🌟 Özellikler
