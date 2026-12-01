@@ -665,6 +665,7 @@ document.addEventListener("DOMContentLoaded", () => {
       ],
       code_snippet: "",
       code_language: "python",
+      show_answer_box: true,
       solution: "",
       image_path: "",
       image_url: "",
@@ -767,6 +768,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         `;
       } else if (q.type === "code") {
+        const showCodeBox = q.show_answer_box !== false;
         typeDetailsHtml = `
           <div class="form-group" style="margin-top: 0.6rem;">
             <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
@@ -781,8 +783,15 @@ document.addEventListener("DOMContentLoaded", () => {
             <textarea class="form-control q-code-snippet" style="font-family: var(--font-mono); font-size: 0.8rem; min-height: 80px;" placeholder="Kod bloğunu buraya girin...">${escapeHtml(q.code_snippet || '')}</textarea>
           </div>
           <div class="form-group" style="margin-top: 0.5rem;">
-            <label class="form-label">Cevap Kutusu Yüksekliği: <strong>${q.box_height_cm || 6.0} cm</strong></label>
-            <input type="range" class="form-control q-box-height-range" min="2" max="18" step="0.5" value="${q.box_height_cm || 6.0}">
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; margin-bottom: ${showCodeBox ? '0.4rem' : '0'};">
+              <input type="checkbox" class="q-code-show-box" ${showCodeBox ? 'checked' : ''}> Cevap Kutusu Göster
+            </label>
+            ${showCodeBox ? `
+              <div>
+                <label class="form-label">Cevap Kutusu Yüksekliği: <strong>${q.box_height_cm || 6.0} cm</strong></label>
+                <input type="range" class="form-control q-box-height-range" min="2" max="18" step="0.5" value="${q.box_height_cm || 6.0}">
+              </div>
+            ` : ''}
           </div>
         `;
       } else if (q.type === "multipart") {
@@ -1165,6 +1174,15 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       }
 
+      const codeShowBoxCb = card.querySelector(".q-code-show-box");
+      if (codeShowBoxCb) {
+        codeShowBoxCb.addEventListener("change", (e) => {
+          q.show_answer_box = e.target.checked;
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      }
+
       // Multipart Listeners
       card.querySelectorAll(".q-sub-prompt").forEach(sp => {
         sp.addEventListener("input", (e) => {
@@ -1508,15 +1526,21 @@ document.addEventListener("DOMContentLoaded", () => {
       const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
       const showCode = !options || options.codeSlice !== null;
       const codeText = options && options.codeSlice !== undefined ? options.codeSlice : (q.code_snippet || '');
-      const showBox = !options || options.showBox !== false;
+      const boxEnabled = q.show_answer_box !== false;
+      const includeTail = !options || options.showBox !== false;
       const codeHtml = showCode
         ? `<pre class="paper-code-block">${escapeHtml(codeText)}</pre>`
         : "";
-      const boxHtml = showBox
-        ? `<div class="paper-q-box" style="height: ${hCm * 10}mm;">
+      let boxHtml = "";
+      if (includeTail) {
+        if (boxEnabled) {
+          boxHtml = `<div class="paper-q-box" style="height: ${hCm * 10}mm;">
             ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
-          </div>`
-        : "";
+          </div>`;
+        } else if (isSolutions && q.solution) {
+          boxHtml = `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>`;
+        }
+      }
       bodyHtml = `${codeHtml}${boxHtml}`;
     } else if (q.type === "essay") {
       const hCm = Math.max(4.0, parseFloat(q.box_height_cm) || 8.0);

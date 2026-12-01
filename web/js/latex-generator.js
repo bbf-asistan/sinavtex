@@ -608,10 +608,19 @@ ${boxContent}`;
 
   renderCode(q, showSolutions) {
     const lang = (q.code_language || 'python').toLowerCase();
+    const showBox = q.show_answer_box !== false;
     const h = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
     const codeBlock = `\\begin{lstlisting}[language=${lang}]
 ${q.code_snippet || ''}
 \\end{lstlisting}`;
+
+    if (!showBox) {
+      if (showSolutions && q.solution) {
+        const sol = this.formatLatexText(q.solution);
+        return `${codeBlock}\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution]}\\newline\n${sol}}`;
+      }
+      return codeBlock;
+    }
 
     let box = "";
     if (showSolutions && q.solution) {
