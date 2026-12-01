@@ -1420,7 +1420,7 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
-  function buildSingleQuestionHtml(q, qNum, isSolutions) {
+  function buildSingleQuestionHtml(q, qNum, isSolutions, options = null) {
     let bodyHtml = "";
 
     if (q.type === "box") {
@@ -1506,17 +1506,31 @@ document.addEventListener("DOMContentLoaded", () => {
       bodyHtml = `<div>${subparts}</div>`;
     } else if (q.type === "code") {
       const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
-      bodyHtml = `
-        <pre style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px; font-family: monospace; font-size: 9pt; margin: 6px 0;">${escapeHtml(q.code_snippet || '')}</pre>
-        <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
-        </div>
-      `;
+      const showCode = !options || options.codeSlice !== null;
+      const codeText = options && options.codeSlice !== undefined ? options.codeSlice : (q.code_snippet || '');
+      const showBox = !options || options.showBox !== false;
+      const codeHtml = showCode
+        ? `<pre class="paper-code-block">${escapeHtml(codeText)}</pre>`
+        : "";
+      const boxHtml = showBox
+        ? `<div class="paper-q-box" style="height: ${hCm * 10}mm;">
+            ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
+          </div>`
+        : "";
+      bodyHtml = `${codeHtml}${boxHtml}`;
     } else if (q.type === "essay") {
       const hCm = Math.max(4.0, parseFloat(q.box_height_cm) || 8.0);
       bodyHtml = `
         <div class="paper-q-box" style="height: ${hCm * 10}mm;">
           ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Grading Rubric & Model Answer]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
+        </div>
+      `;
+    }
+
+    if (options && options.showPrompt === false) {
+      return `
+        <div class="paper-question">
+          ${bodyHtml}
         </div>
       `;
     }
@@ -1679,6 +1693,33 @@ document.addEventListener("DOMContentLoaded", () => {
     return { header1H, header2H, qHeights };
   }
 
+  // --- Measure a Single Question Variant Height (mm) ---
+  function measureQuestionVariantMm(q, qNum, isSolutions, options) {
+    if (typeof document === "undefined" || !document.body) return 80;
+    const testContainer = document.createElement("div");
+    testContainer.className = "paper-page";
+    testContainer.style.cssText = "position: absolute; left: -9999px; top: 0; width: 210mm; min-height: 0; height: auto; padding: 20mm 18mm 22mm 18mm; box-sizing: border-box; visibility: hidden; pointer-events: none; transform: none;";
+    testContainer.innerHTML = buildSingleQuestionHtml(q, qNum, isSolutions, options);
+    document.body.appendChild(testContainer);
+    if (window.renderMathInElement) {
+      try {
+        renderMathInElement(testContainer, {
+          delimiters: [
+            { left: "$$", right: "$$", display: true },
+            { left: "$", right: "$", display: false },
+            { left: "\\(", right: "\\)", display: false },
+            { left: "\\[", right: "\\]", display: true }
+          ],
+          throwOnError: false
+        });
+      } catch (_) {}
+    }
+    const qEl = testContainer.firstElementChild || testContainer;
+    const h = (qEl.getBoundingClientRect().height + 16) * (25.4 / 96);
+    document.body.removeChild(testContainer);
+    return h;
+  }
+
   // --- Helper to Build Authentic Paper Pages Fragment ---
   function buildExamPaperFragment(targetExamData, isSolutions) {
     const fragment = document.createDocumentFragment();
@@ -1705,15 +1746,138 @@ document.addEventListener("DOMContentLoaded", () => {
       const qHeight = qHeights[idx] || 75;
       const isFirstOnPage = (currentPage.length === 0);
 
-      // Break page only if adding this question overflows the full 255mm printable page
-      if (!isFirstOnPage && (currentUsedHeightMm + qHeight > USABLE_PAGE_HEIGHT_MM)) {
-        pages.push([...currentPage]);
-        currentPage = [];
-        currentUsedHeightMm = header2H;
-      }
+      if (q.type === "code" && (currentUsedHeightMm + qHeight > USABLE_PAGE_HEIGHT_MM)) {
+        const codeLines = (q.code_snippet || "").split("\n");
+        const firstTwoLines = codeLines.slice(0, Math.min(2, codeLines.length)).join("\n");
+        const minStartH = measureQuestionVariantMm(q, idx + 1, isSolutions, {
+          showPrompt: true,
+          codeSlice: firstTwoLines,
+          showBox: false
+        });
 
-      currentPage.push({ question: q, index: idx });
-      currentUsedHeightMm += qHeight;
+        if (!isFirstOnPage && (currentUsedHeightMm + minStartH > USABLE_PAGE_HEIGHT_MM)) {
+          pages.push([...currentPage]);
+          currentPage = [];
+          currentUsedHeightMm = header2H;
+        }
+
+        if (currentUsedHeightMm + qHeight <= USABLE_PAGE_HEIGHT_MM) {
+          currentPage.push({ question: q, index: idx, options: null });
+          currentUsedHeightMm += qHeight;
+        } else {
+          let lineCursor = 0;
+          let firstChunkPlaced = false;
+          let boxPlaced = false;
+
+          while (lineCursor < codeLines.length || !boxPlaced) {
+            const availH = USABLE_PAGE_HEIGHT_MM - currentUsedHeightMm;
+
+            if (lineCursor < codeLines.length) {
+              let lo = 1;
+              let hi = codeLines.length - lineCursor;
+              let best = 0;
+
+              while (lo <= hi) {
+                const mid = Math.floor((lo + hi) / 2);
+                const slice = codeLines.slice(lineCursor, lineCursor + mid).join("\n");
+                const h = measureQuestionVariantMm(q, idx + 1, isSolutions, {
+                  showPrompt: !firstChunkPlaced,
+                  codeSlice: slice,
+                  showBox: false
+                });
+                if (h <= availH) {
+                  best = mid;
+                  lo = mid + 1;
+                } else {
+                  hi = mid - 1;
+                }
+              }
+
+              if (best === 0) {
+                if (currentPage.length > 0) {
+                  pages.push([...currentPage]);
+                  currentPage = [];
+                  currentUsedHeightMm = header2H;
+                  continue;
+                }
+                best = 1;
+              }
+
+              const slice = codeLines.slice(lineCursor, lineCursor + best).join("\n");
+              const isLastCodeChunk = (lineCursor + best >= codeLines.length);
+
+              if (isLastCodeChunk) {
+                const hWithBox = measureQuestionVariantMm(q, idx + 1, isSolutions, {
+                  showPrompt: !firstChunkPlaced,
+                  codeSlice: slice,
+                  showBox: true
+                });
+                if (hWithBox <= availH) {
+                  currentPage.push({
+                    question: q,
+                    index: idx,
+                    options: { showPrompt: !firstChunkPlaced, codeSlice: slice, showBox: true }
+                  });
+                  currentUsedHeightMm += hWithBox;
+                  lineCursor += best;
+                  firstChunkPlaced = true;
+                  boxPlaced = true;
+                } else {
+                  currentPage.push({
+                    question: q,
+                    index: idx,
+                    options: { showPrompt: !firstChunkPlaced, codeSlice: slice, showBox: false }
+                  });
+                  lineCursor += best;
+                  firstChunkPlaced = true;
+                  pages.push([...currentPage]);
+                  currentPage = [];
+                  currentUsedHeightMm = header2H;
+                }
+              } else {
+                currentPage.push({
+                  question: q,
+                  index: idx,
+                  options: { showPrompt: !firstChunkPlaced, codeSlice: slice, showBox: false }
+                });
+                lineCursor += best;
+                firstChunkPlaced = true;
+                pages.push([...currentPage]);
+                currentPage = [];
+                currentUsedHeightMm = header2H;
+              }
+            } else {
+              const hBox = measureQuestionVariantMm(q, idx + 1, isSolutions, {
+                showPrompt: false,
+                codeSlice: null,
+                showBox: true
+              });
+              if (currentPage.length > 0 && (currentUsedHeightMm + hBox > USABLE_PAGE_HEIGHT_MM)) {
+                pages.push([...currentPage]);
+                currentPage = [];
+                currentUsedHeightMm = header2H;
+              }
+              currentPage.push({
+                question: q,
+                index: idx,
+                options: { showPrompt: false, codeSlice: null, showBox: true }
+              });
+              currentUsedHeightMm += hBox;
+              boxPlaced = true;
+            }
+          }
+        }
+      } else {
+        // Break page only if adding this question overflows the full 255mm printable page
+        if (!isFirstOnPage && (currentUsedHeightMm + qHeight > USABLE_PAGE_HEIGHT_MM)) {
+          pages.push([...currentPage]);
+          currentPage = [];
+          currentUsedHeightMm = header2H;
+        }
+
+        currentPage.push({ question: q, index: idx, options: null });
+        currentUsedHeightMm += qHeight;
+      }
 
       // If user explicitly checked page_break_after or this is the last question
       if (q.page_break_after) {
@@ -1745,8 +1909,8 @@ document.addEventListener("DOMContentLoaded", () => {
         ? buildPage1HeaderHtml(meta, questions, totalPts)
         : buildSubsequentHeaderHtml(meta);
 
-      const questionsHtml = pageQuestions.map(({ question: q, index: qIdx }) => {
-        return buildSingleQuestionHtml(q, qIdx + 1, isSolutions);
+      const questionsHtml = pageQuestions.map(({ question: q, index: qIdx, options }) => {
+        return buildSingleQuestionHtml(q, qIdx + 1, isSolutions, options || null);
       }).join("");
 
       const footerHtml = buildFooterHtml(meta, pageNum, totalPageCount);

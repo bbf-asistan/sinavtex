@@ -902,6 +902,18 @@ input:checked + .slider:before {
   white-space: pre-wrap;
 }
 
+.paper-code-block {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  padding: 8px;
+  font-family: monospace;
+  font-size: 9pt;
+  margin: 6px 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
 /* Question Figure / Image */
 .paper-q-image-block {
   text-align: center;
