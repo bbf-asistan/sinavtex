@@ -446,37 +446,7 @@ ${figInner}
         headerTex = `\\noindent \\textbf{Question ${qNum}. (${pts} pts.)} ${prompt}\n\n`;
       }
 
-      switch (q.type) {
-        case "box":
-          body = this.renderBox(q, showSolutions);
-          break;
-        case "lines":
-          body = this.renderLines(q, showSolutions);
-          break;
-        case "dotted":
-          body = this.renderDotted(q, showSolutions);
-          break;
-        case "grid":
-          body = this.renderGrid(q, showSolutions);
-          break;
-        case "mcq":
-          body = this.renderMCQ(q, showSolutions);
-          break;
-        case "tf":
-          body = this.renderTF(q, showSolutions);
-          break;
-        case "multipart":
-          body = this.renderMultipart(q, showSolutions);
-          break;
-        case "code":
-          body = this.renderCode(q, showSolutions);
-          break;
-        case "essay":
-          body = this.renderEssay(q, showSolutions);
-          break;
-        default:
-          body = this.renderBox(q, showSolutions);
-      }
+      const body = this.renderQuestionBody(q, showSolutions);
 
       const qTex = `${headerTex}${body}`;
       const isLast = (i === questions.length - 1);
@@ -485,12 +455,37 @@ ${figInner}
     }).join("\n");
   }
 
-  renderBox(q, showSolutions) {
-    const h = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
+  renderQuestionBody(q, showSolutions, solSuffix = '') {
+    switch (q.type || 'box') {
+      case "box":
+        return this.renderBox(q, showSolutions, solSuffix);
+      case "lines":
+        return this.renderLines(q, showSolutions, solSuffix);
+      case "dotted":
+        return this.renderDotted(q, showSolutions, solSuffix);
+      case "grid":
+        return this.renderGrid(q, showSolutions, solSuffix);
+      case "mcq":
+        return this.renderMCQ(q, showSolutions, solSuffix);
+      case "tf":
+        return this.renderTF(q, showSolutions, solSuffix);
+      case "multipart":
+        return this.renderMultipart(q, showSolutions);
+      case "code":
+        return this.renderCode(q, showSolutions, solSuffix);
+      case "essay":
+        return this.renderEssay(q, showSolutions);
+      default:
+        return this.renderBox(q, showSolutions, solSuffix);
+    }
+  }
+
+  renderBox(q, showSolutions, solSuffix = '') {
+    const h = Math.max(2.0, parseFloat(q.box_height_cm) || (solSuffix ? 4.0 : 7.0));
     if (showSolutions && q.solution) {
       const sol = this.formatLatexText(q.solution);
       return `\\begin{tcolorbox}[height=${h}cm]
-{\\color{solutionblue}\\textbf{[Solution]}\\newline
+{\\color{solutionblue}\\textbf{[Solution${solSuffix}]}\\newline
 ${sol}}
 \\end{tcolorbox}`;
     }
@@ -499,32 +494,32 @@ ${sol}}
 \\end{tcolorbox}`;
   }
 
-  renderLines(q, showSolutions) {
-    const count = parseInt(q.line_count) || 6;
+  renderLines(q, showSolutions, solSuffix = '') {
+    const count = parseInt(q.line_count) || (solSuffix ? 4 : 6);
     let lines = Array(count).fill("\\noindent\\makebox[\\linewidth]{\\rule{\\linewidth}{0.25pt}}\\\\[0.8cm]").join("\n");
     if (showSolutions && q.solution) {
       const sol = this.formatLatexText(q.solution);
-      return `\\noindent{\\color{solutionblue}\\textbf{[Solution]} ${sol}}\\\\[4pt]\n` + lines;
+      return `\\noindent{\\color{solutionblue}\\textbf{[Solution${solSuffix}]} ${sol}}\\\\[4pt]\n` + lines;
     }
     return lines;
   }
 
-  renderDotted(q, showSolutions) {
-    const count = parseInt(q.line_count) || 6;
+  renderDotted(q, showSolutions, solSuffix = '') {
+    const count = parseInt(q.line_count) || (solSuffix ? 4 : 6);
     let lines = Array(count).fill("\\noindent\\makebox[\\linewidth]{\\dotfill}\\\\[0.8cm]").join("\n");
     if (showSolutions && q.solution) {
       const sol = this.formatLatexText(q.solution);
-      return `\\noindent{\\color{solutionblue}\\textbf{[Solution]} ${sol}}\\\\[4pt]\n` + lines;
+      return `\\noindent{\\color{solutionblue}\\textbf{[Solution${solSuffix}]} ${sol}}\\\\[4pt]\n` + lines;
     }
     return lines;
   }
 
-  renderGrid(q, showSolutions) {
-    const h = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
+  renderGrid(q, showSolutions, solSuffix = '') {
+    const h = Math.max(2.0, parseFloat(q.box_height_cm) || (solSuffix ? 4.0 : 7.0));
     if (showSolutions && q.solution) {
       const sol = this.formatLatexText(q.solution);
       return `\\begin{tcolorbox}[height=${h}cm]
-{\\color{solutionblue}\\textbf{[Solution]}\\newline
+{\\color{solutionblue}\\textbf{[Solution${solSuffix}]}\\newline
 ${sol}}
 \\end{tcolorbox}`;
     }
@@ -535,7 +530,7 @@ ${sol}}
 \\end{tcolorbox}`;
   }
 
-  renderMCQ(q, showSolutions) {
+  renderMCQ(q, showSolutions, solSuffix = '') {
     const choices = q.choices || [];
     const choiceFmt = q.choice_format || "(A)";
     const items = choices.map((c, idx) => {
@@ -554,7 +549,7 @@ ${sol}}
     let solTex = "";
     if (showSolutions && q.solution) {
       const sol = this.formatLatexText(q.solution);
-      solTex = `\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution]} ${sol}}`;
+      solTex = `\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution${solSuffix}]} ${sol}}`;
     }
 
     return `\\begin{enumerate}[label=, itemsep=4pt]
@@ -562,7 +557,7 @@ ${items}
 \\end{enumerate}${solTex}`;
   }
 
-  renderTF(q, showSolutions) {
+  renderTF(q, showSolutions, solSuffix = '') {
     const statements = q.tf_statements || [];
     const rows = statements.map(s => {
       let ans = "";
@@ -575,7 +570,7 @@ ${items}
     let solTex = "";
     if (showSolutions && q.solution) {
       const sol = this.formatLatexText(q.solution);
-      solTex = `\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution]} ${sol}}`;
+      solTex = `\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution${solSuffix}]} ${sol}}`;
     }
 
     return `\\noindent
@@ -587,29 +582,16 @@ ${rows}
   renderMultipart(q, showSolutions) {
     const subparts = q.subparts || [];
     return subparts.map(sub => {
-      const h = Math.max(2.0, parseFloat(sub.box_height_cm) || 4.0);
       const subPrompt = this.formatLatexText(sub.prompt || '');
-      let boxContent = "";
-      if (showSolutions && sub.solution) {
-        const subSol = this.formatLatexText(sub.solution);
-        boxContent = `\\begin{tcolorbox}[height=${h}cm]
-{\\color{solutionblue}\\textbf{[Solution (${sub.label})]}\\newline
-${subSol}}
-\\end{tcolorbox}`;
-      } else {
-        boxContent = `\\begin{tcolorbox}[height=${h}cm]
-\\vspace*{${(h - 0.5).toFixed(1)}cm}
-\\end{tcolorbox}`;
-      }
-      return `\\noindent \\textbf{(${sub.label})} \\textbf{(${sub.points} pts.)} ${subPrompt}
-${boxContent}`;
+      const subBody = this.renderQuestionBody(sub, showSolutions, ` (${sub.label})`);
+      return `\\noindent \\textbf{(${sub.label})} \\textbf{(${sub.points} pts.)} ${subPrompt}\n${subBody}`;
     }).join("\n\\vspace{6pt}\n");
   }
 
-  renderCode(q, showSolutions) {
+  renderCode(q, showSolutions, solSuffix = '') {
     const lang = (q.code_language || 'python').toLowerCase();
     const showBox = q.show_answer_box !== false;
-    const h = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
+    const h = Math.max(2.0, parseFloat(q.box_height_cm) || (solSuffix ? 4.0 : 6.0));
     const codeBlock = `\\begin{lstlisting}[language=${lang}]
 ${q.code_snippet || ''}
 \\end{lstlisting}`;
@@ -617,7 +599,7 @@ ${q.code_snippet || ''}
     if (!showBox) {
       if (showSolutions && q.solution) {
         const sol = this.formatLatexText(q.solution);
-        return `${codeBlock}\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution]}\\newline\n${sol}}`;
+        return `${codeBlock}\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution${solSuffix}]}\\newline\n${sol}}`;
       }
       return codeBlock;
     }
@@ -626,7 +608,7 @@ ${q.code_snippet || ''}
     if (showSolutions && q.solution) {
       const sol = this.formatLatexText(q.solution);
       box = `\\begin{tcolorbox}[height=${h}cm]
-{\\color{solutionblue}\\textbf{[Solution]}\\newline
+{\\color{solutionblue}\\textbf{[Solution${solSuffix}]}\\newline
 ${sol}}
 \\end{tcolorbox}`;
     } else {

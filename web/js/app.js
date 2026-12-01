@@ -637,6 +637,55 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  function createDefaultSubpart(label, type = "box") {
+    return {
+      label,
+      type,
+      points: 5,
+      prompt: "",
+      box_height_cm: 4.0,
+      line_count: 4,
+      choice_format: "(A)",
+      choices: [
+        { text: "", is_correct: false },
+        { text: "", is_correct: true },
+        { text: "", is_correct: false },
+        { text: "", is_correct: false }
+      ],
+      tf_statements: [
+        { statement: "", is_correct: true },
+        { statement: "", is_correct: false }
+      ],
+      code_snippet: "",
+      code_language: "python",
+      show_answer_box: true,
+      solution: ""
+    };
+  }
+
+  function ensureSubpartDefaults(sub) {
+    if (!sub.type) sub.type = "box";
+    if (!sub.line_count) sub.line_count = 4;
+    if (!sub.choice_format) sub.choice_format = "(A)";
+    if (!Array.isArray(sub.choices) || sub.choices.length === 0) {
+      sub.choices = [
+        { text: "", is_correct: false },
+        { text: "", is_correct: true },
+        { text: "", is_correct: false },
+        { text: "", is_correct: false }
+      ];
+    }
+    if (!Array.isArray(sub.tf_statements) || sub.tf_statements.length === 0) {
+      sub.tf_statements = [
+        { statement: "", is_correct: true },
+        { statement: "", is_correct: false }
+      ];
+    }
+    if (sub.code_language === undefined) sub.code_language = "python";
+    if (sub.code_snippet === undefined) sub.code_snippet = "";
+    if (sub.show_answer_box === undefined) sub.show_answer_box = true;
+  }
+
   // --- Add Question Helper ---
   function addNewQuestion(type) {
     const nextId = "q_" + Date.now();
@@ -660,8 +709,8 @@ document.addEventListener("DOMContentLoaded", () => {
         { statement: "", is_correct: false }
       ],
       subparts: [
-        { label: "a", points: 5, prompt: "", box_height_cm: 4.0, solution: "" },
-        { label: "b", points: 5, prompt: "", box_height_cm: 4.0, solution: "" }
+        createDefaultSubpart("a", "box"),
+        createDefaultSubpart("b", "box")
       ],
       code_snippet: "",
       code_language: "python",
@@ -795,35 +844,151 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         `;
       } else if (q.type === "multipart") {
-        const subpartsHtml = (q.subparts || []).map((sub, sIdx) => `
-          <div class="subpart-item">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-              <span style="font-weight: bold; font-size: 0.8rem;">(${sub.label}) Alt Soru:</span>
-              <div style="display: flex; align-items: center; gap: 0.4rem;">
-                <input type="number" class="form-control q-sub-points" data-sub-idx="${sIdx}" value="${sub.points}" style="width: 50px; text-align: center; font-size: 0.75rem; padding: 0.2rem;">
-                <span style="font-size: 0.75rem; color: var(--text-muted);">Puan</span>
-                <button class="btn btn-sm btn-icon btn-remove-subpart" data-sub-idx="${sIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+        const subpartsHtml = (q.subparts || []).map((sub, sIdx) => {
+          const subType = sub.type || "box";
+          let subDetailsHtml = "";
+
+          if (subType === "box" || subType === "grid") {
+            subDetailsHtml = `
+              <div style="margin-top: 0.3rem;">
+                <label class="form-label" style="font-size: 0.7rem;">Cevap Kutusu: <strong>${sub.box_height_cm || 4.0} cm</strong></label>
+                <input type="range" class="form-control q-sub-height" data-sub-idx="${sIdx}" min="2" max="12" step="0.5" value="${sub.box_height_cm || 4.0}">
+              </div>
+            `;
+          } else if (subType === "lines") {
+            subDetailsHtml = `
+              <div style="margin-top: 0.3rem;">
+                <label class="form-label" style="font-size: 0.7rem;">Çizgi Sayısı: <strong>${sub.line_count || 4}</strong></label>
+                <input type="range" class="form-control q-sub-line-count" data-sub-idx="${sIdx}" min="2" max="15" step="1" value="${sub.line_count || 4}">
+              </div>
+            `;
+          } else if (subType === "mcq") {
+            const subFmt = sub.choice_format || "(A)";
+            const subChoicesHtml = (sub.choices || []).map((c, cIdx) => `
+              <div class="mcq-choice-row">
+                <input type="radio" class="q-sub-mcq-correct" name="sub_mcq_correct_${q.id}_${sIdx}" ${c.is_correct ? 'checked' : ''} data-sub-idx="${sIdx}" data-choice-idx="${cIdx}" title="Doğru şık olarak işaretle">
+                <span class="mcq-choice-badge">${formatChoiceLabel(cIdx, subFmt)}</span>
+                <input type="text" class="form-control q-sub-choice-text" data-sub-idx="${sIdx}" data-choice-idx="${cIdx}" value="${escapeHtml(c.text || '')}" placeholder="Şık açıklaması...">
+                <button class="btn btn-sm btn-icon btn-remove-sub-choice" data-sub-idx="${sIdx}" data-choice-idx="${cIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+              </div>
+            `).join("");
+            subDetailsHtml = `
+              <div style="margin-top: 0.4rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem; flex-wrap: wrap; gap: 0.3rem;">
+                  <div style="display: flex; align-items: center; gap: 0.35rem;">
+                    <span class="form-label" style="margin-bottom: 0; font-size: 0.72rem;">Şıklar:</span>
+                    <select class="form-control q-sub-choice-format" data-sub-idx="${sIdx}" style="width: auto; padding: 0.12rem 0.35rem; font-size: 0.72rem;">
+                      <option value="(A)" ${subFmt === '(A)' ? 'selected' : ''}>(A), (B)</option>
+                      <option value="A)" ${subFmt === 'A)' ? 'selected' : ''}>A), B)</option>
+                      <option value="A." ${subFmt === 'A.' ? 'selected' : ''}>A., B.</option>
+                      <option value="(a)" ${subFmt === '(a)' ? 'selected' : ''}>(a), (b)</option>
+                      <option value="a)" ${subFmt === 'a)' ? 'selected' : ''}>a), b)</option>
+                      <option value="a." ${subFmt === 'a.' ? 'selected' : ''}>a., b.</option>
+                      <option value="(1)" ${subFmt === '(1)' ? 'selected' : ''}>(1), (2)</option>
+                      <option value="1)" ${subFmt === '1)' ? 'selected' : ''}>1), 2)</option>
+                      <option value="1." ${subFmt === '1.' ? 'selected' : ''}>1., 2.</option>
+                      <option value="[ ]" ${subFmt === '[ ]' || subFmt === 'box' ? 'selected' : ''}>[ ] Kutu</option>
+                    </select>
+                  </div>
+                  <button class="btn btn-sm btn-add-sub-choice" data-sub-idx="${sIdx}" style="font-size: 0.72rem; padding: 0.15rem 0.45rem;"><i class="fa-solid fa-plus"></i> Şık</button>
+                </div>
+                ${subChoicesHtml}
+              </div>
+            `;
+          } else if (subType === "tf") {
+            const subTfHtml = (sub.tf_statements || []).map((s, tIdx) => `
+              <div class="tf-row">
+                <input type="checkbox" class="q-sub-tf-correct" data-sub-idx="${sIdx}" data-tf-idx="${tIdx}" ${s.is_correct ? 'checked' : ''} title="Doğru ise işaretleyin">
+                <span style="font-size: 0.72rem; font-weight: bold; width: 42px;">${s.is_correct ? 'DOĞRU' : 'YANLIŞ'}</span>
+                <input type="text" class="form-control q-sub-tf-stmt" data-sub-idx="${sIdx}" data-tf-idx="${tIdx}" value="${escapeHtml(s.statement || '')}" placeholder="Önerme metni...">
+                <button class="btn btn-sm btn-icon btn-remove-sub-tf" data-sub-idx="${sIdx}" data-tf-idx="${tIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+              </div>
+            `).join("");
+            subDetailsHtml = `
+              <div style="margin-top: 0.4rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
+                  <span class="form-label" style="margin-bottom: 0; font-size: 0.72rem;">Önermeler:</span>
+                  <button class="btn btn-sm btn-add-sub-tf" data-sub-idx="${sIdx}" style="font-size: 0.72rem; padding: 0.15rem 0.45rem;"><i class="fa-solid fa-plus"></i> Önerme</button>
+                </div>
+                ${subTfHtml}
+              </div>
+            `;
+          } else if (subType === "code") {
+            const showSubCodeBox = sub.show_answer_box !== false;
+            subDetailsHtml = `
+              <div style="margin-top: 0.4rem;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+                  <label class="form-label" style="margin-bottom: 0; font-size: 0.72rem;">Kod Bloğu:</label>
+                  <select class="form-control q-sub-code-lang" data-sub-idx="${sIdx}" style="width: 100px; padding: 0.15rem 0.35rem; font-size: 0.72rem;">
+                    <option value="python" ${sub.code_language === 'python' ? 'selected' : ''}>Python</option>
+                    <option value="cpp" ${sub.code_language === 'cpp' ? 'selected' : ''}>C++</option>
+                    <option value="java" ${sub.code_language === 'java' ? 'selected' : ''}>Java</option>
+                    <option value="sql" ${sub.code_language === 'sql' ? 'selected' : ''}>SQL</option>
+                  </select>
+                </div>
+                <textarea class="form-control q-sub-code-snippet" data-sub-idx="${sIdx}" style="font-family: var(--font-mono); font-size: 0.76rem; min-height: 70px;" placeholder="Kod bloğunu buraya girin...">${escapeHtml(sub.code_snippet || '')}</textarea>
+                <div style="margin-top: 0.35rem;">
+                  <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 600; cursor: pointer; margin-bottom: ${showSubCodeBox ? '0.3rem' : '0'};">
+                    <input type="checkbox" class="q-sub-code-show-box" data-sub-idx="${sIdx}" ${showSubCodeBox ? 'checked' : ''}> Cevap Kutusu Göster
+                  </label>
+                  ${showSubCodeBox ? `
+                    <div>
+                      <label class="form-label" style="font-size: 0.7rem;">Cevap Kutusu: <strong>${sub.box_height_cm || 4.0} cm</strong></label>
+                      <input type="range" class="form-control q-sub-height" data-sub-idx="${sIdx}" min="2" max="12" step="0.5" value="${sub.box_height_cm || 4.0}">
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="subpart-item">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem; gap: 0.4rem; flex-wrap: wrap;">
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <span style="font-weight: bold; font-size: 0.8rem;">(${sub.label}) Alt Soru:</span>
+                  <select class="form-control q-sub-type" data-sub-idx="${sIdx}" style="width: auto; padding: 0.15rem 0.4rem; font-size: 0.72rem;" title="Alt soru tipi">
+                    <option value="box" ${subType === 'box' ? 'selected' : ''}>Çerçeveli Kutu</option>
+                    <option value="lines" ${subType === 'lines' ? 'selected' : ''}>Çizgili Alan</option>
+                    <option value="mcq" ${subType === 'mcq' ? 'selected' : ''}>Çoktan Seçmeli</option>
+                    <option value="tf" ${subType === 'tf' ? 'selected' : ''}>Doğru / Yanlış</option>
+                    <option value="code" ${subType === 'code' ? 'selected' : ''}>Kod / Snippet</option>
+                    <option value="grid" ${subType === 'grid' ? 'selected' : ''}>Kareli / Grid</option>
+                  </select>
+                </div>
+                <div style="display: flex; align-items: center; gap: 0.4rem;">
+                  <input type="number" class="form-control q-sub-points" data-sub-idx="${sIdx}" value="${sub.points}" style="width: 50px; text-align: center; font-size: 0.75rem; padding: 0.2rem;">
+                  <span style="font-size: 0.75rem; color: var(--text-muted);">Puan</span>
+                  <button class="btn btn-sm btn-icon btn-remove-subpart" data-sub-idx="${sIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+                </div>
+              </div>
+              <textarea class="form-control q-sub-prompt" data-sub-idx="${sIdx}" rows="2" style="font-size: 0.8rem;" placeholder="Alt soru metni...">${escapeHtml(sub.prompt || '')}</textarea>
+              ${subDetailsHtml}
+              <div style="margin-top: 0.4rem; border-top: 1px dashed var(--border-color); padding-top: 0.35rem;">
+                <div style="font-size: 0.75rem; font-weight: 600; color: #003399; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 4px;">
+                  <i class="fa-solid fa-lightbulb"></i> (${sub.label}) Çözüm:
+                </div>
+                <textarea class="form-control q-sub-solution" data-sub-idx="${sIdx}" rows="2" style="font-size: 0.8rem;" placeholder="(${sub.label}) alt sorusu için model çözüm...">${escapeHtml(sub.solution || '')}</textarea>
               </div>
             </div>
-            <textarea class="form-control q-sub-prompt" data-sub-idx="${sIdx}" rows="2" style="font-size: 0.8rem;" placeholder="Alt soru metni...">${escapeHtml(sub.prompt || '')}</textarea>
-            <div style="margin-top: 0.3rem;">
-              <label class="form-label" style="font-size: 0.7rem;">Cevap Kutusu: <strong>${sub.box_height_cm || 4.0} cm</strong></label>
-              <input type="range" class="form-control q-sub-height" data-sub-idx="${sIdx}" min="2" max="10" step="0.5" value="${sub.box_height_cm || 4.0}">
-            </div>
-            <div style="margin-top: 0.4rem; border-top: 1px dashed var(--border-color); padding-top: 0.35rem;">
-              <div style="font-size: 0.75rem; font-weight: 600; color: #003399; margin-bottom: 0.2rem; display: flex; align-items: center; gap: 4px;">
-                <i class="fa-solid fa-lightbulb"></i> (${sub.label}) Çözüm:
-              </div>
-              <textarea class="form-control q-sub-solution" data-sub-idx="${sIdx}" rows="2" style="font-size: 0.8rem;" placeholder="(${sub.label}) alt sorusu için model çözüm...">${escapeHtml(sub.solution || '')}</textarea>
-            </div>
-          </div>
-        `).join("");
+          `;
+        }).join("");
 
         typeDetailsHtml = `
           <div style="margin-top: 0.6rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; gap: 0.4rem; flex-wrap: wrap;">
               <span class="form-label" style="margin-bottom: 0;">Alt Sorular:</span>
-              <button class="btn btn-sm btn-add-subpart"><i class="fa-solid fa-plus"></i> Alt Soru Ekle</button>
+              <div style="display: flex; align-items: center; gap: 0.35rem;">
+                <select class="form-control q-add-sub-type" style="width: auto; padding: 0.2rem 0.45rem; font-size: 0.75rem;" title="Eklenecek alt soru tipi">
+                  <option value="box">Çerçeveli Kutu</option>
+                  <option value="lines">Çizgili Alan</option>
+                  <option value="mcq">Çoktan Seçmeli</option>
+                  <option value="tf">Doğru / Yanlış</option>
+                  <option value="code">Kod / Snippet</option>
+                  <option value="grid">Kareli / Grid</option>
+                </select>
+                <button class="btn btn-sm btn-add-subpart"><i class="fa-solid fa-plus"></i> Alt Soru Ekle</button>
+              </div>
             </div>
             ${subpartsHtml}
           </div>
@@ -1184,6 +1349,17 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       // Multipart Listeners
+      card.querySelectorAll(".q-sub-type").forEach(sel => {
+        sel.addEventListener("change", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          const sub = q.subparts[sIdx];
+          sub.type = e.target.value;
+          ensureSubpartDefaults(sub);
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
       card.querySelectorAll(".q-sub-prompt").forEach(sp => {
         sp.addEventListener("input", (e) => {
           const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
@@ -1210,6 +1386,133 @@ document.addEventListener("DOMContentLoaded", () => {
         sp.addEventListener("input", (e) => {
           const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
           q.subparts[sIdx].box_height_cm = parseFloat(e.target.value);
+          const lbl = e.target.previousElementSibling;
+          if (lbl && lbl.querySelector("strong")) {
+            lbl.querySelector("strong").textContent = `${q.subparts[sIdx].box_height_cm} cm`;
+          }
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-line-count").forEach(sp => {
+        sp.addEventListener("input", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].line_count = parseInt(e.target.value) || 4;
+          const lbl = e.target.previousElementSibling;
+          if (lbl && lbl.querySelector("strong")) {
+            lbl.querySelector("strong").textContent = `${q.subparts[sIdx].line_count}`;
+          }
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-choice-format").forEach(sel => {
+        sel.addEventListener("change", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].choice_format = e.target.value;
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-choice-text").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          const cIdx = parseInt(e.target.getAttribute("data-choice-idx"));
+          q.subparts[sIdx].choices[cIdx].text = e.target.value;
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-mcq-correct").forEach(r => {
+        r.addEventListener("change", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          const cIdx = parseInt(e.target.getAttribute("data-choice-idx"));
+          q.subparts[sIdx].choices.forEach((c, idx) => c.is_correct = (idx === cIdx));
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".btn-add-sub-choice").forEach(b => {
+        b.addEventListener("click", () => {
+          const sIdx = parseInt(b.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].choices = q.subparts[sIdx].choices || [];
+          q.subparts[sIdx].choices.push({ text: "", is_correct: false });
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".btn-remove-sub-choice").forEach(b => {
+        b.addEventListener("click", () => {
+          const sIdx = parseInt(b.getAttribute("data-sub-idx"));
+          const cIdx = parseInt(b.getAttribute("data-choice-idx"));
+          q.subparts[sIdx].choices.splice(cIdx, 1);
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-tf-stmt").forEach(inp => {
+        inp.addEventListener("input", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          const tIdx = parseInt(e.target.getAttribute("data-tf-idx"));
+          q.subparts[sIdx].tf_statements[tIdx].statement = e.target.value;
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-tf-correct").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          const tIdx = parseInt(e.target.getAttribute("data-tf-idx"));
+          q.subparts[sIdx].tf_statements[tIdx].is_correct = e.target.checked;
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".btn-add-sub-tf").forEach(b => {
+        b.addEventListener("click", () => {
+          const sIdx = parseInt(b.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].tf_statements = q.subparts[sIdx].tf_statements || [];
+          q.subparts[sIdx].tf_statements.push({ statement: "", is_correct: true });
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".btn-remove-sub-tf").forEach(b => {
+        b.addEventListener("click", () => {
+          const sIdx = parseInt(b.getAttribute("data-sub-idx"));
+          const tIdx = parseInt(b.getAttribute("data-tf-idx"));
+          q.subparts[sIdx].tf_statements.splice(tIdx, 1);
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-code-lang").forEach(sel => {
+        sel.addEventListener("change", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].code_language = e.target.value;
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-code-snippet").forEach(ta => {
+        ta.addEventListener("input", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].code_snippet = e.target.value;
+          renderLivePreview();
+        });
+      });
+
+      card.querySelectorAll(".q-sub-code-show-box").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          q.subparts[sIdx].show_answer_box = e.target.checked;
+          renderQuestionCards();
           renderLivePreview();
         });
       });
@@ -1228,13 +1531,9 @@ document.addEventListener("DOMContentLoaded", () => {
           q.subparts = q.subparts || [];
           const labels = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"];
           const nextLabel = labels[q.subparts.length] || `part_${q.subparts.length + 1}`;
-          q.subparts.push({
-            label: nextLabel,
-            points: 5,
-            prompt: "",
-            box_height_cm: 4.0,
-            solution: ""
-          });
+          const addTypeSelect = card.querySelector(".q-add-sub-type");
+          const chosenType = addTypeSelect ? addTypeSelect.value : "box";
+          q.subparts.push(createDefaultSubpart(nextLabel, chosenType));
           if (q.type === "multipart") {
             q.points = q.subparts.reduce((sum, sub) => sum + (parseInt(sub.points) || 0), 0);
           }
@@ -1438,44 +1737,45 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
-  function buildSingleQuestionHtml(q, qNum, isSolutions, options = null) {
-    let bodyHtml = "";
+  function buildQuestionBodyHtml(item, isSolutions, options = null, subLabel = null) {
+    const type = item.type || "box";
+    const solTitle = subLabel ? `[Solution (${subLabel})]:` : `[Solution]:`;
 
-    if (q.type === "box") {
-      const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
-      bodyHtml = `
+    if (type === "box") {
+      const hCm = Math.max(2.0, parseFloat(item.box_height_cm) || (subLabel ? 4.0 : 7.0));
+      return `
         <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
+          ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>${solTitle}</strong><br>${formatExamText(item.solution)}</div>` : ''}
         </div>
       `;
-    } else if (q.type === "lines") {
-      const count = parseInt(q.line_count) || 6;
+    } else if (type === "lines") {
+      const count = parseInt(item.line_count) || (subLabel ? 4 : 6);
       const lines = Array(count).fill('<div class="paper-line"></div>').join("");
-      bodyHtml = `
+      return `
         <div class="paper-q-lines">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${formatExamText(q.solution)}</div>` : ''}
+          ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>${solTitle}</strong> ${formatExamText(item.solution)}</div>` : ''}
           ${lines}
         </div>
       `;
-    } else if (q.type === "dotted") {
-      const count = parseInt(q.line_count) || 6;
+    } else if (type === "dotted") {
+      const count = parseInt(item.line_count) || (subLabel ? 4 : 6);
       const lines = Array(count).fill('<div class="paper-dotted-line"></div>').join("");
-      bodyHtml = `
+      return `
         <div class="paper-q-lines">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${formatExamText(q.solution)}</div>` : ''}
+          ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>${solTitle}</strong> ${formatExamText(item.solution)}</div>` : ''}
           ${lines}
         </div>
       `;
-    } else if (q.type === "grid") {
-      const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
-      bodyHtml = `
+    } else if (type === "grid") {
+      const hCm = Math.max(2.0, parseFloat(item.box_height_cm) || (subLabel ? 4.0 : 7.0));
+      return `
         <div class="paper-grid-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
+          ${isSolutions && item.solution ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>${solTitle}</strong><br>${formatExamText(item.solution)}</div>` : ''}
         </div>
       `;
-    } else if (q.type === "mcq") {
-      const choiceFmt = q.choice_format || "(A)";
-      const choices = (q.choices || []).map((c, cIdx) => {
+    } else if (type === "mcq") {
+      const choiceFmt = item.choice_format || "(A)";
+      const choices = (item.choices || []).map((c, cIdx) => {
         let lbl = formatChoiceLabel(cIdx, choiceFmt);
         if (lbl.startsWith("[ ]")) {
           const rem = lbl.substring(3).trim();
@@ -1488,12 +1788,12 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         `;
       }).join("");
-      bodyHtml = `
+      return `
         <div style="margin-left: 8px;">${choices}</div>
-        ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${formatExamText(q.solution)}</div>` : ''}
+        ${isSolutions && item.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong> ${formatExamText(item.solution)}</div>` : ''}
       `;
-    } else if (q.type === "tf") {
-      const rows = (q.tf_statements || []).map(s => {
+    } else if (type === "tf") {
+      const rows = (item.tf_statements || []).map(s => {
         let ans = "";
         if (isSolutions) {
           ans = `<strong style="color: #003399;">[${s.is_correct ? 'TRUE' : 'FALSE'}]</strong> `;
@@ -1505,28 +1805,15 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         `;
       }).join("");
-      bodyHtml = `
+      return `
         <div style="margin-left: 4px;">${rows}</div>
-        ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${formatExamText(q.solution)}</div>` : ''}
+        ${isSolutions && item.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong> ${formatExamText(item.solution)}</div>` : ''}
       `;
-    } else if (q.type === "multipart") {
-      const subparts = (q.subparts || []).map(sub => {
-        const hCm = Math.max(2.0, parseFloat(sub.box_height_cm) || 4.0);
-        return `
-          <div style="margin: 10px 0;">
-            <div><strong>(${sub.label})</strong> <strong>(${sub.points} pts.)</strong> ${formatExamText(sub.prompt)}</div>
-            <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-              ${isSolutions && sub.solution ? `<div class="paper-solution-box"><strong>[Solution (${sub.label})]:</strong><br>${formatExamText(sub.solution)}</div>` : ''}
-            </div>
-          </div>
-        `;
-      }).join("");
-      bodyHtml = `<div>${subparts}</div>`;
-    } else if (q.type === "code") {
-      const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 6.0);
+    } else if (type === "code") {
+      const hCm = Math.max(2.0, parseFloat(item.box_height_cm) || (subLabel ? 4.0 : 6.0));
       const showCode = !options || options.codeSlice !== null;
-      const codeText = options && options.codeSlice !== undefined ? options.codeSlice : (q.code_snippet || '');
-      const boxEnabled = q.show_answer_box !== false;
+      const codeText = options && options.codeSlice !== undefined ? options.codeSlice : (item.code_snippet || '');
+      const boxEnabled = item.show_answer_box !== false;
       const includeTail = !options || options.showBox !== false;
       const codeHtml = showCode
         ? `<pre class="paper-code-block">${escapeHtml(codeText)}</pre>`
@@ -1535,20 +1822,37 @@ document.addEventListener("DOMContentLoaded", () => {
       if (includeTail) {
         if (boxEnabled) {
           boxHtml = `<div class="paper-q-box" style="height: ${hCm * 10}mm;">
-            ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
+            ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>${solTitle}</strong><br>${formatExamText(item.solution)}</div>` : ''}
           </div>`;
-        } else if (isSolutions && q.solution) {
-          boxHtml = `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>`;
+        } else if (isSolutions && item.solution) {
+          boxHtml = `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong><br>${formatExamText(item.solution)}</div>`;
         }
       }
-      bodyHtml = `${codeHtml}${boxHtml}`;
-    } else if (q.type === "essay") {
-      const hCm = Math.max(4.0, parseFloat(q.box_height_cm) || 8.0);
-      bodyHtml = `
+      return `${codeHtml}${boxHtml}`;
+    } else if (type === "essay") {
+      const hCm = Math.max(4.0, parseFloat(item.box_height_cm) || 8.0);
+      return `
         <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Grading Rubric & Model Answer]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
+          ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>[Grading Rubric & Model Answer]:</strong><br>${formatExamText(item.solution)}</div>` : ''}
         </div>
       `;
+    }
+    return "";
+  }
+
+  function buildSingleQuestionHtml(q, qNum, isSolutions, options = null) {
+    let bodyHtml = "";
+
+    if (q.type === "multipart") {
+      const subparts = (q.subparts || []).map(sub => `
+        <div style="margin: 10px 0;">
+          <div><strong>(${sub.label})</strong> <strong>(${sub.points} pts.)</strong> ${formatExamText(sub.prompt)}</div>
+          ${buildQuestionBodyHtml(sub, isSolutions, null, sub.label)}
+        </div>
+      `).join("");
+      bodyHtml = `<div>${subparts}</div>`;
+    } else {
+      bodyHtml = buildQuestionBodyHtml(q, isSolutions, options, null);
     }
 
     if (options && options.showPrompt === false) {
