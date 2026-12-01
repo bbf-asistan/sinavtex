@@ -898,6 +898,10 @@ input:checked + .slider:before {
   margin-bottom: 8px;
 }
 
+.paper-prewrap {
+  white-space: pre-wrap;
+}
+
 /* Question Figure / Image */
 .paper-q-image-block {
   text-align: center;

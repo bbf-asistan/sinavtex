@@ -16,6 +16,7 @@ const EXAM_PRESETS = {
         "term": "2025-2026 Fall",
         "exam_type": "Final Exam",
         "duration": "120 mins.",
+        "instructors_label": "Professor(s):",
         "instructors": "Prof. Dr. Gülşen Eryiğit",
         "date": "15.01.2026",
         "room": "EEB 1101, 1102",
@@ -28,6 +29,7 @@ const EXAM_PRESETS = {
         "show_instructions": false,
         "show_logo": true,
         "show_booklet_version": true,
+        "show_instructors": true,
         "logo_path": "logo.jpg"
       },
       "questions": [

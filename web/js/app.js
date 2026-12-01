@@ -14,6 +14,7 @@ document.addEventListener("DOMContentLoaded", () => {
       term: "2025-2026 Fall",
       exam_type: "Midterm Exam",
       duration: "90 mins.",
+      instructors_label: "Professor(s):",
       instructors: "Faculty Member",
       date: "",
       room: "",
@@ -23,6 +24,19 @@ document.addEventListener("DOMContentLoaded", () => {
       show_instructions: false,
       show_logo: true,
       show_booklet_version: true,
+      show_instructors: true,
+      show_footer: true,
+      footer_color: "#C9C9C9",
+      footer_fields: {
+        course_code: true,
+        course_name: true,
+        term: true,
+        exam_type: true,
+        booklet_version: false,
+        date: false,
+        instructors: false,
+        page_number: true
+      },
       logo_path: "logo.jpg"
     },
     questions: [
@@ -85,7 +99,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const metaExamType = document.getElementById("metaExamType");
   const metaDuration = document.getElementById("metaDuration");
   const metaDate = document.getElementById("metaDate");
+  const metaInstructorsLabel = document.getElementById("metaInstructorsLabel");
   const metaInstructors = document.getElementById("metaInstructors");
+  const btnToggleInstructors = document.getElementById("btnToggleInstructors");
   const metaInstructions = document.getElementById("metaInstructions");
   const btnToggleInstructions = document.getElementById("btnToggleInstructions");
   const metaLogoPath = document.getElementById("metaLogoPath");
@@ -93,6 +109,11 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnResetLogo = document.getElementById("btnResetLogo");
   const btnToggleLogo = document.getElementById("btnToggleLogo");
   const logoThumbnailImg = document.getElementById("logoThumbnailImg");
+  const btnToggleFooter = document.getElementById("btnToggleFooter");
+  const metaFooterColor = document.getElementById("metaFooterColor");
+  const metaFooterColorHex = document.getElementById("metaFooterColorHex");
+  const btnResetFooterColor = document.getElementById("btnResetFooterColor");
+  const footerFieldCheckboxes = document.querySelectorAll(".footer-field-cb");
 
   // Modals
   const randomizerModal = document.getElementById("randomizerModal");
@@ -231,6 +252,7 @@ document.addEventListener("DOMContentLoaded", () => {
       { el: metaExamType, key: "exam_type" },
       { el: metaDuration, key: "duration" },
       { el: metaDate, key: "date" },
+      { el: metaInstructorsLabel, key: "instructors_label" },
       { el: metaInstructors, key: "instructors" }
     ];
 
@@ -300,12 +322,69 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
+    if (btnToggleInstructors) {
+      btnToggleInstructors.addEventListener("click", () => {
+        examData.metadata.show_instructors = examData.metadata.show_instructors === false ? true : false;
+        updateInstructorsButtonState();
+        renderLivePreview();
+      });
+    }
+
     if (metaLogoPath) {
       metaLogoPath.addEventListener("input", (e) => {
         examData.metadata.logo_path = e.target.value.trim() || "logo.jpg";
         renderLivePreview();
       });
     }
+
+    // Footer Handlers
+    if (btnToggleFooter) {
+      btnToggleFooter.addEventListener("click", () => {
+        examData.metadata.show_footer = examData.metadata.show_footer === false ? true : false;
+        updateFooterButtonState();
+        renderLivePreview();
+      });
+    }
+
+    if (metaFooterColor) {
+      metaFooterColor.addEventListener("input", (e) => {
+        const val = (e.target.value || "#C9C9C9").toUpperCase();
+        examData.metadata.footer_color = val;
+        if (metaFooterColorHex) metaFooterColorHex.textContent = val;
+        renderLivePreview();
+      });
+    }
+
+    if (btnResetFooterColor) {
+      btnResetFooterColor.addEventListener("click", () => {
+        examData.metadata.footer_color = "#C9C9C9";
+        if (metaFooterColor) metaFooterColor.value = "#C9C9C9";
+        if (metaFooterColorHex) metaFooterColorHex.textContent = "#C9C9C9";
+        renderLivePreview();
+      });
+    }
+
+    footerFieldCheckboxes.forEach(cb => {
+      cb.addEventListener("change", () => {
+        if (!examData.metadata.footer_fields || typeof examData.metadata.footer_fields !== "object") {
+          examData.metadata.footer_fields = {
+            course_code: true,
+            course_name: true,
+            term: true,
+            exam_type: true,
+            booklet_version: false,
+            date: false,
+            instructors: false,
+            page_number: true
+          };
+        }
+        const field = cb.getAttribute("data-field");
+        if (field) {
+          examData.metadata.footer_fields[field] = cb.checked;
+          renderLivePreview();
+        }
+      });
+    });
 
     // Add Question buttons
     document.querySelectorAll(".add-q-btn").forEach(btn => {
@@ -376,6 +455,32 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // --- Update Instructors Button Icon & State ---
+  function updateInstructorsButtonState() {
+    const isShown = examData.metadata && examData.metadata.show_instructors !== false;
+    if (btnToggleInstructors) {
+      btnToggleInstructors.innerHTML = isShown
+        ? '<i class="fa-solid fa-eye text-primary"></i>'
+        : '<i class="fa-solid fa-eye-slash text-muted"></i>';
+      btnToggleInstructors.title = isShown
+        ? 'Öğretim Üyesi Satırını Sınav Kağıdında Gizle'
+        : 'Öğretim Üyesi Satırını Sınav Kağıdında Göster';
+    }
+  }
+
+  // --- Update Footer Button Icon & State ---
+  function updateFooterButtonState() {
+    const isShown = examData.metadata && examData.metadata.show_footer !== false;
+    if (btnToggleFooter) {
+      btnToggleFooter.innerHTML = isShown
+        ? '<i class="fa-solid fa-eye text-primary"></i>'
+        : '<i class="fa-solid fa-eye-slash text-muted"></i>';
+      btnToggleFooter.title = isShown
+        ? 'Alt Bilgiyi Sınav Kağıdında Gizle'
+        : 'Alt Bilgiyi Sınav Kağıdında Göster';
+    }
+  }
+
   // --- Update Logo Button Icon & State ---
   function updateLogoButtonState() {
     const isShown = examData.metadata && examData.metadata.show_logo !== false;
@@ -411,6 +516,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (metaExamType) examData.metadata.exam_type = metaExamType.value.trim();
     if (metaDuration) examData.metadata.duration = metaDuration.value.trim();
     if (metaDate) examData.metadata.date = metaDate.value.trim();
+    if (metaInstructorsLabel) examData.metadata.instructors_label = metaInstructorsLabel.value.trim();
     if (metaInstructors) examData.metadata.instructors = metaInstructors.value.trim();
     if (metaInstructions) {
       examData.metadata.instructions = metaInstructions.value
@@ -456,6 +562,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (metaExamType) metaExamType.value = meta.exam_type ?? "";
     if (metaDuration) metaDuration.value = meta.duration ?? "";
     if (metaDate) metaDate.value = meta.date ?? "";
+    if (metaInstructorsLabel) metaInstructorsLabel.value = meta.instructors_label ?? "Professor(s):";
     if (metaInstructors) metaInstructors.value = meta.instructors ?? "";
     if (metaInstructions) {
       if (Array.isArray(meta.instructions)) {
@@ -469,7 +576,21 @@ document.addEventListener("DOMContentLoaded", () => {
     if (metaLogoPath) metaLogoPath.value = meta.logo_path || "logo.jpg";
     updateInstructionsButtonState();
     updateBookletButtonState();
+    updateInstructorsButtonState();
     updateLogoButtonState();
+    updateFooterButtonState();
+
+    const footerColor = (meta.footer_color || "#C9C9C9").toUpperCase();
+    if (metaFooterColor) metaFooterColor.value = /^#[0-9A-F]{6}$/i.test(footerColor) ? footerColor : "#C9C9C9";
+    if (metaFooterColorHex) metaFooterColorHex.textContent = /^#[0-9A-F]{6}$/i.test(footerColor) ? footerColor : "#C9C9C9";
+
+    const ff = meta.footer_fields || {};
+    const defaultTrue = new Set(["course_code", "course_name", "term", "exam_type", "page_number"]);
+    footerFieldCheckboxes.forEach(cb => {
+      const field = cb.getAttribute("data-field");
+      if (!field) return;
+      cb.checked = ff[field] !== undefined ? !!ff[field] : defaultTrue.has(field);
+    });
   }
 
   // --- Tab Management ---
@@ -1176,6 +1297,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const examType = escapeHtml(meta.exam_type || "");
     const duration = escapeHtml(meta.duration || "");
     const date = escapeHtml(meta.date || "");
+    const instructorsLabel = escapeHtml(meta.instructors_label !== undefined ? meta.instructors_label : "Professor(s):");
     const instructors = escapeHtml(meta.instructors || "");
 
     const qCols = questions.map((_, i) => `<th>${i + 1}</th>`).join("");
@@ -1183,6 +1305,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const isLogoVisible = meta.show_logo !== false;
     const isBookletVisible = meta.show_booklet_version !== false;
+    const isInstructorsVisible = meta.show_instructors !== false;
 
     let logoCellHtml = "";
     if (isLogoVisible) {
@@ -1210,6 +1333,13 @@ document.addEventListener("DOMContentLoaded", () => {
     if (isLogoVisible) colCount++;
     if (isBookletVisible) colCount++;
 
+    const instructorsRowHtml = isInstructorsVisible ? `
+        <tr>
+          <td colspan="${colCount}" class="paper-meta-row" style="border-top: 1px solid #000;">
+            ${instructorsLabel ? `<strong>${instructorsLabel}</strong> ` : ''}${instructors}
+          </td>
+        </tr>` : "";
+
     return `
       <!-- Page 1 ITU Official Header -->
       <table class="paper-header-table">
@@ -1233,12 +1363,7 @@ document.addEventListener("DOMContentLoaded", () => {
               <span class="paper-meta-item">${date || '&nbsp;'}</span>
             </div>
           </td>
-        </tr>
-        <tr>
-          <td colspan="${colCount}" class="paper-meta-row" style="border-top: 1px solid #000;">
-            <strong>Professor(s):</strong> ${instructors}
-          </td>
-        </tr>
+        </tr>${instructorsRowHtml}
       </table>
 
       <!-- Student Name / ID / Signature Box -->
@@ -1302,7 +1427,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
       bodyHtml = `
         <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
         </div>
       `;
     } else if (q.type === "lines") {
@@ -1310,7 +1435,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const lines = Array(count).fill('<div class="paper-line"></div>').join("");
       bodyHtml = `
         <div class="paper-q-lines">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${formatExamText(q.solution)}</div>` : ''}
           ${lines}
         </div>
       `;
@@ -1319,7 +1444,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const lines = Array(count).fill('<div class="paper-dotted-line"></div>').join("");
       bodyHtml = `
         <div class="paper-q-lines">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong> ${formatExamText(q.solution)}</div>` : ''}
           ${lines}
         </div>
       `;
@@ -1327,7 +1452,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const hCm = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
       bodyHtml = `
         <div class="paper-grid-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+          ${isSolutions && q.solution ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
         </div>
       `;
     } else if (q.type === "mcq") {
@@ -1347,7 +1472,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("");
       bodyHtml = `
         <div style="margin-left: 8px;">${choices}</div>
-        ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+        ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${formatExamText(q.solution)}</div>` : ''}
       `;
     } else if (q.type === "tf") {
       const rows = (q.tf_statements || []).map(s => {
@@ -1364,16 +1489,16 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("");
       bodyHtml = `
         <div style="margin-left: 4px;">${rows}</div>
-        ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${escapeHtml(q.solution)}</div>` : ''}
+        ${isSolutions && q.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>[Solution]:</strong> ${formatExamText(q.solution)}</div>` : ''}
       `;
     } else if (q.type === "multipart") {
       const subparts = (q.subparts || []).map(sub => {
         const hCm = Math.max(2.0, parseFloat(sub.box_height_cm) || 4.0);
         return `
           <div style="margin: 10px 0;">
-            <div><strong>(${sub.label})</strong> <strong>(${sub.points} pts.)</strong> ${escapeHtml(sub.prompt)}</div>
+            <div><strong>(${sub.label})</strong> <strong>(${sub.points} pts.)</strong> ${formatExamText(sub.prompt)}</div>
             <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-              ${isSolutions && sub.solution ? `<div class="paper-solution-box"><strong>[Solution (${sub.label})]:</strong><br>${escapeHtml(sub.solution)}</div>` : ''}
+              ${isSolutions && sub.solution ? `<div class="paper-solution-box"><strong>[Solution (${sub.label})]:</strong><br>${formatExamText(sub.solution)}</div>` : ''}
             </div>
           </div>
         `;
@@ -1384,14 +1509,14 @@ document.addEventListener("DOMContentLoaded", () => {
       bodyHtml = `
         <pre style="background: #f8fafc; border: 1px solid #cbd5e1; padding: 8px; font-family: monospace; font-size: 9pt; margin: 6px 0;">${escapeHtml(q.code_snippet || '')}</pre>
         <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Solution]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
         </div>
       `;
     } else if (q.type === "essay") {
       const hCm = Math.max(4.0, parseFloat(q.box_height_cm) || 8.0);
       bodyHtml = `
         <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Grading Rubric & Model Answer]:</strong><br>${escapeHtml(q.solution)}</div>` : ''}
+          ${isSolutions && q.solution ? `<div class="paper-solution-box"><strong>[Grading Rubric & Model Answer]:</strong><br>${formatExamText(q.solution)}</div>` : ''}
         </div>
       `;
     }
@@ -1422,7 +1547,7 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
       const textBlockHtml = `
         <div style="flex: 1; min-width: 0;">
-          <strong>Question ${qNum}. (${q.points} pts.)</strong> ${escapeHtml(q.prompt)}
+          <strong>Question ${qNum}. (${q.points} pts.)</strong> ${formatExamText(q.prompt)}
         </div>
       `;
 
@@ -1443,7 +1568,7 @@ document.addEventListener("DOMContentLoaded", () => {
             <strong>Question ${qNum}. (${q.points} pts.)</strong>
           </div>
           ${imageHtml}
-          ${q.prompt ? `<div style="margin-bottom: 8px;">${escapeHtml(q.prompt)}</div>` : ''}
+          ${q.prompt ? `<div style="margin-bottom: 8px;">${formatExamText(q.prompt)}</div>` : ''}
           ${bodyHtml}
         </div>
       `;
@@ -1452,7 +1577,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return `
         <div class="paper-question">
           <div class="paper-q-title">
-            <strong>Question ${qNum}. (${q.points} pts.)</strong> ${escapeHtml(q.prompt)}
+            <strong>Question ${qNum}. (${q.points} pts.)</strong> ${formatExamText(q.prompt)}
           </div>
           ${imageHtml}
           ${bodyHtml}
@@ -1462,22 +1587,34 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function buildFooterHtml(meta, pageNum, totalPageCount) {
-    const courseCode = escapeHtml(meta.course_code || "");
-    const courseName = escapeHtml(meta.course_name || "");
+    if (meta.show_footer === false) return "";
+
+    const ff = meta.footer_fields || {};
+    const courseCode = ff.course_code !== false ? escapeHtml(meta.course_code || "") : "";
+    const courseName = ff.course_name !== false ? escapeHtml(meta.course_name || "") : "";
     const courseCodeName = [courseCode, courseName].filter(Boolean).join(" ");
-    const term = escapeHtml(meta.term || "");
-    const examType = escapeHtml(meta.exam_type || "");
+    const term = ff.term !== false ? escapeHtml(meta.term || "") : "";
+    const examType = ff.exam_type !== false ? escapeHtml(meta.exam_type || "") : "";
+    const bookletVer = ff.booklet_version === true ? escapeHtml(meta.booklet_version || "") : "";
+    const date = ff.date === true ? escapeHtml(meta.date || "") : "";
+    const instructors = ff.instructors === true ? escapeHtml(meta.instructors || "") : "";
+    const showPageNum = ff.page_number !== false;
 
     const footerParts = [];
     if (courseCodeName) footerParts.push(courseCodeName);
     if (term) footerParts.push(term);
     if (examType) footerParts.push(examType);
+    if (bookletVer) footerParts.push(`Booklet ${bookletVer}`);
+    if (date) footerParts.push(date);
+    if (instructors) footerParts.push(instructors);
     const footerLeft = footerParts.join(" / ");
+    const footerRight = showPageNum ? `${pageNum}/${totalPageCount}` : "";
+    const footerColor = escapeHtml(meta.footer_color || "#C9C9C9");
 
     return `
-      <div class="paper-footer">
+      <div class="paper-footer" style="color: ${footerColor};">
         <span>${footerLeft}</span>
-        <span>${pageNum}/${totalPageCount}</span>
+        <span>${footerRight}</span>
       </div>
     `;
   }
@@ -2195,6 +2332,12 @@ document.addEventListener("DOMContentLoaded", () => {
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;");
+  }
+
+  // --- Utility: Preserve Newlines & Blank Lines in Exam Text ---
+  function formatExamText(str) {
+    if (!str) return "";
+    return `<span class="paper-prewrap">${escapeHtml(str)}</span>`;
   }
 
   // --- Auto-Clear Known Dummy Fillers on Focus / Click ---

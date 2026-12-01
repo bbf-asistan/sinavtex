@@ -45,6 +45,44 @@ class ClientLatexGenerator {
     return parseInt(q.points) || 0;
   }
 
+  /**
+   * Preserves single line breaks and blank lines in LaTeX text,
+   * while leaving multi-line math blocks ($$...$$, \[...\]) and
+   * \begin{...}...\end{...} environments untouched.
+   */
+  formatLatexText(str) {
+    if (!str) return '';
+    let normalized = str.replace(/\r\n/g, '\n').trim();
+    if (!normalized) return '';
+
+    const placeholders = [];
+    const protect = (match) => {
+      const idx = placeholders.length;
+      placeholders.push(match);
+      return `\x00LATEXBLK${idx}\x00`;
+    };
+
+    normalized = normalized
+      .replace(/\\begin\{([a-zA-Z0-9*]+)\}[\s\S]*?\\end\{\1\}/g, protect)
+      .replace(/\$\$[\s\S]*?\$\$/g, protect)
+      .replace(/\\\[[\s\S]*?\\\]/g, protect);
+
+    normalized = normalized.replace(/([^\n]*?)(\n+)/g, (full, lineBefore, newlines) => {
+      const count = newlines.length;
+      if (count >= 2) {
+        const blankLines = count - 1;
+        return `${lineBefore}\n\n\\vspace{${blankLines}\\baselineskip}\n\\noindent `;
+      }
+      const trimmedEnd = lineBefore.trimEnd();
+      if (/(\\\\|\\newline|\\par)$/.test(trimmedEnd)) {
+        return `${lineBefore}\n`;
+      }
+      return `${lineBefore}\\newline\n`;
+    });
+
+    return normalized.replace(/\x00LATEXBLK(\d+)\x00/g, (_, idx) => placeholders[Number(idx)]);
+  }
+
   generate() {
     if (this.exam && Array.isArray(this.exam.questions)) {
       this.exam.questions.forEach(q => {
@@ -66,12 +104,29 @@ class ClientLatexGenerator {
 
   generatePreamble() {
     const meta = this.exam.metadata || {};
+    const showFooter = meta.show_footer !== false;
+    const ff = meta.footer_fields || {};
     const footerParts = [];
-    const courseStr = [meta.course_code, meta.course_name].filter(Boolean).join(" ");
+    const courseStr = [
+      ff.course_code !== false ? meta.course_code : '',
+      ff.course_name !== false ? meta.course_name : ''
+    ].filter(Boolean).join(" ");
     if (courseStr) footerParts.push(courseStr);
-    if (meta.term) footerParts.push(meta.term);
-    if (meta.exam_type) footerParts.push(meta.exam_type);
+    if (ff.term !== false && meta.term) footerParts.push(meta.term);
+    if (ff.exam_type !== false && meta.exam_type) footerParts.push(meta.exam_type);
+    if (ff.booklet_version === true && meta.booklet_version) footerParts.push(`Booklet ${meta.booklet_version}`);
+    if (ff.date === true && meta.date) footerParts.push(meta.date);
+    if (ff.instructors === true && meta.instructors) footerParts.push(meta.instructors);
     const footerLeft = footerParts.join(" / ");
+
+    const rawFooterHex = (meta.footer_color || '#C9C9C9').replace('#', '').trim().toUpperCase();
+    const footerHex = /^[0-9A-F]{6}$/.test(rawFooterHex) ? rawFooterHex : 'C9C9C9';
+    const showPageNum = ff.page_number !== false;
+
+    const footerTex = showFooter
+      ? `% Footer on all pages\n\\fancyfoot[L]{{\\small\\color{footercolor} ${footerLeft}}}` +
+        (showPageNum ? `\n\\fancyfoot[R]{{\\small\\color{footercolor} \\thepage/\\pageref{LastPage}}}` : '')
+      : `% Footer hidden`;
 
     const instDeptParts = [meta.institution, meta.department].filter(Boolean);
     const instDept = instDeptParts.join(" --- ");
@@ -97,6 +152,7 @@ class ClientLatexGenerator {
 
 % --- Color Definitions ---
 \\definecolor{itumuted}{HTML}{C9C9C9}
+\\definecolor{footercolor}{HTML}{${footerHex}}
 \\definecolor{solutionblue}{RGB}{0, 51, 153}
 \\definecolor{codebg}{RGB}{248, 249, 250}
 \\definecolor{codeborder}{RGB}{220, 224, 230}
@@ -135,9 +191,7 @@ class ClientLatexGenerator {
   \\fi
 }
 
-% Footer on all pages
-\\fancyfoot[L]{{\\small\\color{itumuted} ${footerLeft}}}
-\\fancyfoot[R]{{\\small\\color{itumuted} \\thepage/\\pageref{LastPage}}}
+${footerTex}
 
 % Tight list formatting
 \\setlist{nosep}
@@ -191,6 +245,7 @@ class ClientLatexGenerator {
     const examType = meta.exam_type || '';
     const duration = meta.duration || '';
     const date = meta.date || '';
+    const instructorsLabel = meta.instructors_label !== undefined ? meta.instructors_label : 'Professor(s):';
     const instructors = meta.instructors || '';
     const logoPath = meta.logo_path || 'logo.jpg';
 
@@ -215,6 +270,7 @@ ${items}
 
     const showLogo = meta.show_logo !== false;
     const showBooklet = meta.show_booklet_version !== false;
+    const showInstructors = meta.show_instructors !== false;
 
     const logoBox = `\\begin{minipage}[c][2.2cm][c]{2.2cm}
 \\vfill
@@ -266,6 +322,11 @@ ${items}
       colCount = 1;
     }
 
+    const instructorsLabelTex = instructorsLabel ? `\\textbf{${instructorsLabel}} ` : '';
+    const instructorsRow = showInstructors
+      ? `\n\\multicolumn{${colCount}}{|p{\\dimexpr\\textwidth-2\\tabcolsep-2\\arrayrulewidth}|}{%\n  ${instructorsLabelTex}${instructors}\n} \\\\ \\hline`
+      : '';
+
     return `% ================= PAGE 1 HEADER =================
 \\noindent
 ${tableSpec}
@@ -273,10 +334,7 @@ ${tableSpec}
 ${firstRow}
 \\multicolumn{${colCount}}{|p{\\dimexpr\\textwidth-2\\tabcolsep-2\\arrayrulewidth}|}{%
   \\hfill ${term} \\hfill \\vline \\hfill ${examType} \\hfill \\vline \\hfill ${duration} \\hfill \\vline \\hfill ${date} \\hfill
-} \\\\ \\hline
-\\multicolumn{${colCount}}{|p{\\dimexpr\\textwidth-2\\tabcolsep-2\\arrayrulewidth}|}{%
-  \\textbf{Professor(s):} ${instructors}
-} \\\\ \\hline
+} \\\\ \\hline${instructorsRow}
 \\end{tabular}
 
 \\vspace{6pt}
@@ -306,7 +364,7 @@ ${instructionsTex}
     return questions.map((q, i) => {
       const qNum = i + 1;
       const pts = this.getQuestionPoints(q);
-      const prompt = (q.prompt || '').trim();
+      const prompt = this.formatLatexText(q.prompt || '');
       let body = "";
 
       let headerTex = "";
@@ -430,8 +488,10 @@ ${figInner}
   renderBox(q, showSolutions) {
     const h = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
     if (showSolutions && q.solution) {
+      const sol = this.formatLatexText(q.solution);
       return `\\begin{tcolorbox}[height=${h}cm]
-\\textcolor{solutionblue}{\\textbf{[Solution]}\\\\${q.solution}}
+{\\color{solutionblue}\\textbf{[Solution]}\\newline
+${sol}}
 \\end{tcolorbox}`;
     }
     return `\\begin{tcolorbox}[height=${h}cm]
@@ -443,7 +503,8 @@ ${figInner}
     const count = parseInt(q.line_count) || 6;
     let lines = Array(count).fill("\\noindent\\makebox[\\linewidth]{\\rule{\\linewidth}{0.25pt}}\\\\[0.8cm]").join("\n");
     if (showSolutions && q.solution) {
-      return `\\noindent\\textcolor{solutionblue}{\\textbf{[Solution]} ${q.solution}}\\\\[4pt]\n` + lines;
+      const sol = this.formatLatexText(q.solution);
+      return `\\noindent{\\color{solutionblue}\\textbf{[Solution]} ${sol}}\\\\[4pt]\n` + lines;
     }
     return lines;
   }
@@ -452,7 +513,8 @@ ${figInner}
     const count = parseInt(q.line_count) || 6;
     let lines = Array(count).fill("\\noindent\\makebox[\\linewidth]{\\dotfill}\\\\[0.8cm]").join("\n");
     if (showSolutions && q.solution) {
-      return `\\noindent\\textcolor{solutionblue}{\\textbf{[Solution]} ${q.solution}}\\\\[4pt]\n` + lines;
+      const sol = this.formatLatexText(q.solution);
+      return `\\noindent{\\color{solutionblue}\\textbf{[Solution]} ${sol}}\\\\[4pt]\n` + lines;
     }
     return lines;
   }
@@ -460,8 +522,10 @@ ${figInner}
   renderGrid(q, showSolutions) {
     const h = Math.max(2.0, parseFloat(q.box_height_cm) || 7.0);
     if (showSolutions && q.solution) {
+      const sol = this.formatLatexText(q.solution);
       return `\\begin{tcolorbox}[height=${h}cm]
-\\textcolor{solutionblue}{\\textbf{[Solution]}\\\\${q.solution}}
+{\\color{solutionblue}\\textbf{[Solution]}\\newline
+${sol}}
 \\end{tcolorbox}`;
     }
     return `\\begin{tcolorbox}[height=${h}cm]
@@ -489,7 +553,8 @@ ${figInner}
 
     let solTex = "";
     if (showSolutions && q.solution) {
-      solTex = `\n\\vspace{4pt}\n\\noindent\\textcolor{solutionblue}{\\textbf{[Solution]} ${q.solution}}`;
+      const sol = this.formatLatexText(q.solution);
+      solTex = `\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution]} ${sol}}`;
     }
 
     return `\\begin{enumerate}[label=, itemsep=4pt]
@@ -509,7 +574,8 @@ ${items}
 
     let solTex = "";
     if (showSolutions && q.solution) {
-      solTex = `\n\\vspace{4pt}\n\\noindent\\textcolor{solutionblue}{\\textbf{[Solution]} ${q.solution}}`;
+      const sol = this.formatLatexText(q.solution);
+      solTex = `\n\\vspace{4pt}\n\\noindent{\\color{solutionblue}\\textbf{[Solution]} ${sol}}`;
     }
 
     return `\\noindent
@@ -522,17 +588,20 @@ ${rows}
     const subparts = q.subparts || [];
     return subparts.map(sub => {
       const h = Math.max(2.0, parseFloat(sub.box_height_cm) || 4.0);
+      const subPrompt = this.formatLatexText(sub.prompt || '');
       let boxContent = "";
       if (showSolutions && sub.solution) {
+        const subSol = this.formatLatexText(sub.solution);
         boxContent = `\\begin{tcolorbox}[height=${h}cm]
-\\textcolor{solutionblue}{\\textbf{[Solution (${sub.label})]}\\\\${sub.solution}}
+{\\color{solutionblue}\\textbf{[Solution (${sub.label})]}\\newline
+${subSol}}
 \\end{tcolorbox}`;
       } else {
         boxContent = `\\begin{tcolorbox}[height=${h}cm]
 \\vspace*{${(h - 0.5).toFixed(1)}cm}
 \\end{tcolorbox}`;
       }
-      return `\\noindent \\textbf{(${sub.label})} \\textbf{(${sub.points} pts.)} ${sub.prompt}
+      return `\\noindent \\textbf{(${sub.label})} \\textbf{(${sub.points} pts.)} ${subPrompt}
 ${boxContent}`;
     }).join("\n\\vspace{6pt}\n");
   }
@@ -546,8 +615,10 @@ ${q.code_snippet || ''}
 
     let box = "";
     if (showSolutions && q.solution) {
+      const sol = this.formatLatexText(q.solution);
       box = `\\begin{tcolorbox}[height=${h}cm]
-\\textcolor{solutionblue}{\\textbf{[Solution]}\\\\${q.solution}}
+{\\color{solutionblue}\\textbf{[Solution]}\\newline
+${sol}}
 \\end{tcolorbox}`;
     } else {
       box = `\\begin{tcolorbox}[height=${h}cm]
@@ -560,8 +631,10 @@ ${q.code_snippet || ''}
   renderEssay(q, showSolutions) {
     const h = Math.max(4.0, parseFloat(q.box_height_cm) || 8.0);
     if (showSolutions && q.solution) {
+      const sol = this.formatLatexText(q.solution);
       return `\\begin{tcolorbox}[height=${h}cm]
-\\textcolor{solutionblue}{\\textbf{[Grading Rubric \\& Model Answer]}\\\\${q.solution}}
+{\\color{solutionblue}\\textbf{[Grading Rubric \\& Model Answer]}\\newline
+${sol}}
 \\end{tcolorbox}`;
     }
     return `\\begin{tcolorbox}[height=${h}cm]

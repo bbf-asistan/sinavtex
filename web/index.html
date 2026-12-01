@@ -146,8 +146,16 @@
         </div>
 
         <div class="form-group">
-          <label class="form-label">Öğretim Üyesi / Görevlileri</label>
-          <input type="text" id="metaInstructors" class="form-control" value="Prof. Dr. Gülşen Eryiğit">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
+            <label class="form-label" style="margin-bottom: 0;">Öğretim Üyesi / Görevlileri</label>
+            <button type="button" id="btnToggleInstructors" class="btn btn-icon btn-sm" title="Öğretim Üyesi Satırını Sınav Kağıdında Göster / Gizle" style="width: 24px; height: 18px; padding: 0; font-size: 0.75rem; border: none; background: transparent;">
+              <i class="fa-solid fa-eye text-primary"></i>
+            </button>
+          </div>
+          <div style="display: flex; gap: 0.4rem;">
+            <input type="text" id="metaInstructorsLabel" class="form-control" value="Professor(s):" placeholder="Başlık" title="Öğretim üyesi satırının başlığı (ör: Professor(s):, Öğretim Üyesi:)" style="width: 36%; min-width: 90px; font-weight: 600;">
+            <input type="text" id="metaInstructors" class="form-control" value="Prof. Dr. Gülşen Eryiğit" style="flex: 1; min-width: 0;">
+          </div>
         </div>
 
         <div class="form-group">
@@ -192,6 +200,59 @@ Write all your answers clearly in the designated boxes. Work outside the boxes w
               </div>
               <input type="text" id="metaLogoPath" class="form-control" style="font-size: 0.72rem; padding: 0.2rem 0.4rem; height: 25px;" value="logo.jpg" placeholder="LaTeX dosya adı (logo.jpg)" title="LaTeX derlemesinde kullanılacak dosya adı">
             </div>
+          </div>
+        </div>
+
+        <!-- Alt Bilgi (Footer) Ayarları Section -->
+        <div class="form-group" style="margin-top: 0.85rem; padding: 0.75rem; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.55rem;">
+            <label class="form-label" style="margin-bottom: 0; display: flex; align-items: center; gap: 6px; font-weight: 600;">
+              <i class="fa-solid fa-align-justify text-primary"></i> Alt Bilgi (Footer)
+            </label>
+            <button type="button" id="btnToggleFooter" class="btn btn-icon btn-sm" title="Alt Bilgiyi Sınav Kağıdında Göster / Gizle" style="width: 30px; height: 28px;">
+              <i class="fa-solid fa-eye text-primary"></i>
+            </button>
+          </div>
+
+          <!-- Footer Color -->
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; padding-bottom: 0.5rem; border-bottom: 1px dashed var(--border-color);">
+            <label for="metaFooterColor" style="font-size: 0.78rem; color: var(--text-secondary); margin: 0;">Footer Rengi</label>
+            <div style="display: flex; align-items: center; gap: 0.35rem;">
+              <input type="color" id="metaFooterColor" value="#C9C9C9" title="Footer metin rengini seçin" style="width: 32px; height: 24px; padding: 1px; border: 1px solid var(--border-color); border-radius: 4px; background: transparent; cursor: pointer;">
+              <span id="metaFooterColorHex" style="font-family: var(--font-mono); font-size: 0.72rem; color: var(--text-muted); min-width: 54px;">#C9C9C9</span>
+              <button type="button" id="btnResetFooterColor" class="btn btn-sm" style="font-size: 0.72rem; padding: 0.2rem 0.4rem;" title="Varsayılan renge (#C9C9C9) dön">
+                <i class="fa-solid fa-rotate-left"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Footer Content Checkboxes -->
+          <div style="font-size: 0.75rem; font-weight: 600; color: var(--text-muted); margin-bottom: 0.35rem;">Footer İçeriği:</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 0.5rem; font-size: 0.78rem;">
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+              <input type="checkbox" class="footer-field-cb" data-field="course_code" checked> Ders Kodu
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+              <input type="checkbox" class="footer-field-cb" data-field="course_name" checked> Ders Adı
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+              <input type="checkbox" class="footer-field-cb" data-field="term" checked> Dönem
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+              <input type="checkbox" class="footer-field-cb" data-field="exam_type" checked> Sınav Türü
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+              <input type="checkbox" class="footer-field-cb" data-field="booklet_version"> Kitapçık Türü
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+              <input type="checkbox" class="footer-field-cb" data-field="date"> Tarih
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+              <input type="checkbox" class="footer-field-cb" data-field="instructors"> Öğretim Üyesi
+            </label>
+            <label style="display: flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+              <input type="checkbox" class="footer-field-cb" data-field="page_number" checked> Sayfa No
+            </label>
           </div>
         </div>
       </div>
