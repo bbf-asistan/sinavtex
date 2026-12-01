@@ -730,6 +730,114 @@ document.addEventListener("DOMContentLoaded", () => {
     renderLivePreview();
   }
 
+  function buildMainTypeDetailsHtml(q, effectiveType, isMultipartMain = false) {
+    if (effectiveType === "box" || effectiveType === "grid") {
+      return `
+        <div class="form-group" style="margin-top: 0.5rem;">
+          <label class="form-label">Cevap Kutusu Yüksekliği: <strong>${q.box_height_cm || 7.0} cm</strong></label>
+          <input type="range" class="form-control q-box-height-range" min="3" max="18" step="0.5" value="${q.box_height_cm || 7.0}">
+        </div>
+      `;
+    } else if (effectiveType === "lines" || effectiveType === "dotted") {
+      return `
+        <div class="form-group" style="margin-top: 0.5rem;">
+          <label class="form-label">Çizgi Sayısı: <strong>${q.line_count || 6}</strong></label>
+          <input type="range" class="form-control q-line-count-range" min="2" max="15" step="1" value="${q.line_count || 6}">
+        </div>
+      `;
+    } else if (effectiveType === "mcq") {
+      const choiceFmt = q.choice_format || "(A)";
+      const choicesHtml = (q.choices || []).map((c, cIdx) => `
+        <div class="mcq-choice-row">
+          <input type="radio" name="mcq_correct_${q.id}" ${c.is_correct ? 'checked' : ''} data-choice-idx="${cIdx}" title="Doğru şık olarak işaretle">
+          <span class="mcq-choice-badge">${formatChoiceLabel(cIdx, choiceFmt)}</span>
+          <input type="text" class="form-control q-choice-text" data-choice-idx="${cIdx}" value="${escapeHtml(c.text || '')}" placeholder="Şık açıklaması...">
+          <button class="btn btn-sm btn-icon btn-remove-choice" data-choice-idx="${cIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+        </div>
+      `).join("");
+
+      return `
+        <div style="margin-top: 0.6rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; gap: 8px; flex-wrap: wrap;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span class="form-label" style="margin-bottom: 0;">Şıklar:</span>
+              <select class="form-control q-choice-format" style="width: auto; padding: 0.2rem 0.4rem; font-size: 0.75rem; height: 26px;">
+                <option value="(A)" ${choiceFmt === '(A)' ? 'selected' : ''}>(A), (B), (C)</option>
+                <option value="A)" ${choiceFmt === 'A)' ? 'selected' : ''}>A), B), C)</option>
+                <option value="A." ${choiceFmt === 'A.' ? 'selected' : ''}>A., B., C.</option>
+                <option value="(a)" ${choiceFmt === '(a)' ? 'selected' : ''}>(a), (b), (c)</option>
+                <option value="a)" ${choiceFmt === 'a)' ? 'selected' : ''}>a), b), c)</option>
+                <option value="a." ${choiceFmt === 'a.' ? 'selected' : ''}>a., b., c.</option>
+                <option value="(1)" ${choiceFmt === '(1)' ? 'selected' : ''}>(1), (2), (3)</option>
+                <option value="1)" ${choiceFmt === '1)' ? 'selected' : ''}>1), 2), 3)</option>
+                <option value="1." ${choiceFmt === '1.' ? 'selected' : ''}>1., 2., 3.</option>
+                <option value="(i)" ${choiceFmt === '(i)' ? 'selected' : ''}>(i), (ii), (iii)</option>
+                <option value="i)" ${choiceFmt === 'i)' ? 'selected' : ''}>i), ii), iii)</option>
+                <option value="i." ${choiceFmt === 'i.' ? 'selected' : ''}>i., ii., iii.</option>
+                <option value="(I)" ${choiceFmt === '(I)' ? 'selected' : ''}>(I), (II), (III)</option>
+                <option value="I)" ${choiceFmt === 'I)' ? 'selected' : ''}>I), II), III)</option>
+                <option value="I." ${choiceFmt === 'I.' ? 'selected' : ''}>I., II., III.</option>
+                <option value="[ ]" ${choiceFmt === '[ ]' ? 'selected' : ''}>[ ] Boş Kutu</option>
+              </select>
+            </div>
+            <button class="btn btn-sm btn-add-choice"><i class="fa-solid fa-plus"></i> Şık Ekle</button>
+          </div>
+          ${choicesHtml}
+        </div>
+      `;
+    } else if (effectiveType === "tf") {
+      const tfHtml = (q.tf_statements || []).map((t, tIdx) => `
+        <div class="mcq-choice-row" style="margin-bottom: 0.4rem;">
+          <select class="form-control q-tf-correct" data-tf-idx="${tIdx}" style="width: 90px; padding: 0.2rem 0.4rem; font-size: 0.75rem;">
+            <option value="true" ${t.is_correct ? 'selected' : ''}>DOĞRU</option>
+            <option value="false" ${!t.is_correct ? 'selected' : ''}>YANLIŞ</option>
+          </select>
+          <input type="text" class="form-control q-tf-text" data-tf-idx="${tIdx}" value="${escapeHtml(t.statement || '')}" placeholder="Önerme ifadesi...">
+          <button class="btn btn-sm btn-icon btn-remove-tf" data-tf-idx="${tIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
+        </div>
+      `).join("");
+
+      return `
+        <div style="margin-top: 0.6rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
+            <span class="form-label" style="margin-bottom: 0;">Doğru / Yanlış Önermeleri:</span>
+            <button class="btn btn-sm btn-add-tf"><i class="fa-solid fa-plus"></i> Önerme Ekle</button>
+          </div>
+          ${tfHtml}
+        </div>
+      `;
+    } else if (effectiveType === "code") {
+      const showCodeBox = isMultipartMain ? (q.main_show_answer_box === true) : (q.show_answer_box !== false);
+      const boxCheckboxClass = isMultipartMain ? "q-main-code-show-box" : "q-code-show-box";
+      return `
+        <div class="form-group" style="margin-top: 0.6rem;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
+            <label class="form-label" style="margin-bottom: 0;">Kod Bloğu:</label>
+            <select class="form-control q-code-lang" style="width: 110px; padding: 0.2rem 0.4rem; font-size: 0.75rem;">
+              <option value="python" ${q.code_language === 'python' ? 'selected' : ''}>Python</option>
+              <option value="cpp" ${q.code_language === 'cpp' ? 'selected' : ''}>C++</option>
+              <option value="java" ${q.code_language === 'java' ? 'selected' : ''}>Java</option>
+              <option value="sql" ${q.code_language === 'sql' ? 'selected' : ''}>SQL</option>
+            </select>
+          </div>
+          <textarea class="form-control q-code-snippet" style="font-family: var(--font-mono); font-size: 0.8rem; min-height: 80px;" placeholder="Kod bloğunu buraya girin...">${escapeHtml(q.code_snippet || '')}</textarea>
+        </div>
+        <div class="form-group" style="margin-top: 0.5rem;">
+          <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; margin-bottom: ${showCodeBox ? '0.4rem' : '0'};">
+            <input type="checkbox" class="${boxCheckboxClass}" ${showCodeBox ? 'checked' : ''}> Cevap Kutusu Göster
+          </label>
+          ${showCodeBox ? `
+            <div>
+              <label class="form-label">Cevap Kutusu Yüksekliği: <strong>${q.box_height_cm || 6.0} cm</strong></label>
+              <input type="range" class="form-control q-box-height-range" min="2" max="18" step="0.5" value="${q.box_height_cm || 6.0}">
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+    return "";
+  }
+
   // --- Render Question Cards in Editor ---
   function renderQuestionCards() {
     questionsContainer.innerHTML = "";
@@ -741,109 +849,13 @@ document.addEventListener("DOMContentLoaded", () => {
       card.setAttribute("data-id", q.id);
 
       let typeDetailsHtml = "";
-      if (q.type === "box" || q.type === "grid") {
-        typeDetailsHtml = `
-          <div class="form-group" style="margin-top: 0.5rem;">
-            <label class="form-label">Cevap Kutusu Yüksekliği: <strong>${q.box_height_cm || 7.0} cm</strong></label>
-            <input type="range" class="form-control q-box-height-range" min="3" max="18" step="0.5" value="${q.box_height_cm || 7.0}">
-          </div>
-        `;
-      } else if (q.type === "lines" || q.type === "dotted") {
-        typeDetailsHtml = `
-          <div class="form-group" style="margin-top: 0.5rem;">
-            <label class="form-label">Çizgi Sayısı: <strong>${q.line_count || 6}</strong></label>
-            <input type="range" class="form-control q-line-count-range" min="2" max="15" step="1" value="${q.line_count || 6}">
-          </div>
-        `;
-      } else if (q.type === "mcq") {
-        const choiceFmt = q.choice_format || "(A)";
-        const choicesHtml = (q.choices || []).map((c, cIdx) => `
-          <div class="mcq-choice-row">
-            <input type="radio" name="mcq_correct_${q.id}" ${c.is_correct ? 'checked' : ''} data-choice-idx="${cIdx}" title="Doğru şık olarak işaretle">
-            <span class="mcq-choice-badge">${formatChoiceLabel(cIdx, choiceFmt)}</span>
-            <input type="text" class="form-control q-choice-text" data-choice-idx="${cIdx}" value="${escapeHtml(c.text || '')}" placeholder="Şık açıklaması...">
-            <button class="btn btn-sm btn-icon btn-remove-choice" data-choice-idx="${cIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
-          </div>
-        `).join("");
-
-        typeDetailsHtml = `
-          <div style="margin-top: 0.6rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; gap: 8px; flex-wrap: wrap;">
-              <div style="display: flex; align-items: center; gap: 6px;">
-                <span class="form-label" style="margin-bottom: 0;">Şıklar:</span>
-                <select class="form-control q-choice-format" style="width: auto; padding: 0.2rem 0.4rem; font-size: 0.75rem; height: 26px;">
-                  <option value="(A)" ${choiceFmt === '(A)' ? 'selected' : ''}>(A), (B), (C)</option>
-                  <option value="A)" ${choiceFmt === 'A)' ? 'selected' : ''}>A), B), C)</option>
-                  <option value="A." ${choiceFmt === 'A.' ? 'selected' : ''}>A., B., C.</option>
-                  <option value="(a)" ${choiceFmt === '(a)' ? 'selected' : ''}>(a), (b), (c)</option>
-                  <option value="a)" ${choiceFmt === 'a)' ? 'selected' : ''}>a), b), c)</option>
-                  <option value="a." ${choiceFmt === 'a.' ? 'selected' : ''}>a., b., c.</option>
-                  <option value="(1)" ${choiceFmt === '(1)' ? 'selected' : ''}>(1), (2), (3)</option>
-                  <option value="1)" ${choiceFmt === '1)' ? 'selected' : ''}>1), 2), 3)</option>
-                  <option value="1." ${choiceFmt === '1.' ? 'selected' : ''}>1., 2., 3.</option>
-                  <option value="(i)" ${choiceFmt === '(i)' ? 'selected' : ''}>(i), (ii), (iii)</option>
-                  <option value="i)" ${choiceFmt === 'i)' ? 'selected' : ''}>i), ii), iii)</option>
-                  <option value="i." ${choiceFmt === 'i.' ? 'selected' : ''}>i., ii., iii.</option>
-                  <option value="(I)" ${choiceFmt === '(I)' ? 'selected' : ''}>(I), (II), (III)</option>
-                  <option value="I)" ${choiceFmt === 'I)' ? 'selected' : ''}>I), II), III)</option>
-                  <option value="I." ${choiceFmt === 'I.' ? 'selected' : ''}>I., II., III.</option>
-                  <option value="[ ]" ${choiceFmt === '[ ]' ? 'selected' : ''}>[ ] Boş Kutu</option>
-                </select>
-              </div>
-              <button class="btn btn-sm btn-add-choice"><i class="fa-solid fa-plus"></i> Şık Ekle</button>
-            </div>
-            ${choicesHtml}
-          </div>
-        `;
-      } else if (q.type === "tf") {
-        const tfHtml = (q.tf_statements || []).map((t, tIdx) => `
-          <div class="mcq-choice-row" style="margin-bottom: 0.4rem;">
-            <select class="form-control q-tf-correct" data-tf-idx="${tIdx}" style="width: 90px; padding: 0.2rem 0.4rem; font-size: 0.75rem;">
-              <option value="true" ${t.is_correct ? 'selected' : ''}>DOĞRU</option>
-              <option value="false" ${!t.is_correct ? 'selected' : ''}>YANLIŞ</option>
-            </select>
-            <input type="text" class="form-control q-tf-text" data-tf-idx="${tIdx}" value="${escapeHtml(t.statement || '')}" placeholder="Önerme ifadesi...">
-            <button class="btn btn-sm btn-icon btn-remove-tf" data-tf-idx="${tIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
-          </div>
-        `).join("");
-
-        typeDetailsHtml = `
-          <div style="margin-top: 0.6rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem;">
-              <span class="form-label" style="margin-bottom: 0;">Doğru / Yanlış Önermeleri:</span>
-              <button class="btn btn-sm btn-add-tf"><i class="fa-solid fa-plus"></i> Önerme Ekle</button>
-            </div>
-            ${tfHtml}
-          </div>
-        `;
-      } else if (q.type === "code") {
-        const showCodeBox = q.show_answer_box !== false;
-        typeDetailsHtml = `
-          <div class="form-group" style="margin-top: 0.6rem;">
-            <div style="display: flex; justify-content: space-between; margin-bottom: 0.25rem;">
-              <label class="form-label" style="margin-bottom: 0;">Kod Bloğu:</label>
-              <select class="form-control q-code-lang" style="width: 110px; padding: 0.2rem 0.4rem; font-size: 0.75rem;">
-                <option value="python" ${q.code_language === 'python' ? 'selected' : ''}>Python</option>
-                <option value="cpp" ${q.code_language === 'cpp' ? 'selected' : ''}>C++</option>
-                <option value="java" ${q.code_language === 'java' ? 'selected' : ''}>Java</option>
-                <option value="sql" ${q.code_language === 'sql' ? 'selected' : ''}>SQL</option>
-              </select>
-            </div>
-            <textarea class="form-control q-code-snippet" style="font-family: var(--font-mono); font-size: 0.8rem; min-height: 80px;" placeholder="Kod bloğunu buraya girin...">${escapeHtml(q.code_snippet || '')}</textarea>
-          </div>
-          <div class="form-group" style="margin-top: 0.5rem;">
-            <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; cursor: pointer; margin-bottom: ${showCodeBox ? '0.4rem' : '0'};">
-              <input type="checkbox" class="q-code-show-box" ${showCodeBox ? 'checked' : ''}> Cevap Kutusu Göster
-            </label>
-            ${showCodeBox ? `
-              <div>
-                <label class="form-label">Cevap Kutusu Yüksekliği: <strong>${q.box_height_cm || 6.0} cm</strong></label>
-                <input type="range" class="form-control q-box-height-range" min="2" max="18" step="0.5" value="${q.box_height_cm || 6.0}">
-              </div>
-            ` : ''}
-          </div>
-        `;
-      } else if (q.type === "multipart") {
+      if (q.type !== "multipart") {
+        typeDetailsHtml = buildMainTypeDetailsHtml(q, q.type, false);
+      } else {
+        const mainType = q.main_type || "none";
+        const mainBodyEditorHtml = mainType !== "none"
+          ? buildMainTypeDetailsHtml(q, mainType, true)
+          : "";
         const subpartsHtml = (q.subparts || []).map((sub, sIdx) => {
           const subType = sub.type || "box";
           let subDetailsHtml = "";
@@ -975,6 +987,21 @@ document.addEventListener("DOMContentLoaded", () => {
         }).join("");
 
         typeDetailsHtml = `
+          <div style="margin-top: 0.55rem; padding: 0.5rem 0.65rem; background: var(--bg-subtle); border: 1px dashed var(--border-color); border-radius: var(--radius-sm);">
+            <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+              <label class="form-label" style="margin-bottom: 0; font-size: 0.78rem;">Ana Soru Gövdesi:</label>
+              <select class="form-control q-multipart-main-type" style="width: auto; padding: 0.2rem 0.45rem; font-size: 0.75rem;">
+                <option value="none" ${mainType === 'none' ? 'selected' : ''}>Sadece Metin (Varsayılan)</option>
+                <option value="code" ${mainType === 'code' ? 'selected' : ''}>Kod Bloğu</option>
+                <option value="box" ${mainType === 'box' ? 'selected' : ''}>Çerçeveli Kutu</option>
+                <option value="lines" ${mainType === 'lines' ? 'selected' : ''}>Çizgili Alan</option>
+                <option value="grid" ${mainType === 'grid' ? 'selected' : ''}>Kareli / Grid</option>
+                <option value="mcq" ${mainType === 'mcq' ? 'selected' : ''}>Çoktan Seçmeli</option>
+                <option value="tf" ${mainType === 'tf' ? 'selected' : ''}>Doğru / Yanlış</option>
+              </select>
+            </div>
+            ${mainBodyEditorHtml}
+          </div>
           <div style="margin-top: 0.6rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; gap: 0.4rem; flex-wrap: wrap;">
               <span class="form-label" style="margin-bottom: 0;">Alt Sorular:</span>
@@ -1343,6 +1370,26 @@ document.addEventListener("DOMContentLoaded", () => {
       if (codeShowBoxCb) {
         codeShowBoxCb.addEventListener("change", (e) => {
           q.show_answer_box = e.target.checked;
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      }
+
+      const mainTypeSelect = card.querySelector(".q-multipart-main-type");
+      if (mainTypeSelect) {
+        mainTypeSelect.addEventListener("change", (e) => {
+          q.main_type = e.target.value;
+          ensureSubpartDefaults(q);
+          if (q.main_show_answer_box === undefined) q.main_show_answer_box = false;
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      }
+
+      const mainCodeShowBoxCb = card.querySelector(".q-main-code-show-box");
+      if (mainCodeShowBoxCb) {
+        mainCodeShowBoxCb.addEventListener("change", (e) => {
+          q.main_show_answer_box = e.target.checked;
           renderQuestionCards();
           renderLivePreview();
         });
@@ -1844,6 +1891,16 @@ document.addEventListener("DOMContentLoaded", () => {
     let bodyHtml = "";
 
     if (q.type === "multipart") {
+      const mainType = q.main_type || "none";
+      const showMainBody = (!options || options.showMainBody !== false) && mainType !== "none";
+      const mainBodyHtml = showMainBody
+        ? buildQuestionBodyHtml(
+            { ...q, type: mainType, show_answer_box: mainType === "code" ? (q.main_show_answer_box === true) : true },
+            isSolutions,
+            options ? (options.mainOptions || null) : null,
+            null
+          )
+        : "";
       const entries = (options && Array.isArray(options.subIndices))
         ? options.subIndices
         : (q.subparts || []).map((_, subIdx) => ({ subIdx, subOptions: null }));
@@ -1858,7 +1915,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
         `;
       }).join("");
-      bodyHtml = `<div>${subparts}</div>`;
+      bodyHtml = `${mainBodyHtml}<div>${subparts}</div>`;
     } else {
       bodyHtml = buildQuestionBodyHtml(q, isSolutions, options, null);
     }
@@ -2185,11 +2242,54 @@ document.addEventListener("DOMContentLoaded", () => {
         );
       } else if (q.type === "multipart" && Array.isArray(q.subparts) && q.subparts.length > 0 && (currentUsedHeightMm + qHeight > USABLE_PAGE_HEIGHT_MM)) {
         let parentPromptPlaced = false;
+        const mainType = q.main_type || "none";
+
+        if (mainType === "code") {
+          const mainFullOpts = { showPrompt: true, showMainBody: true, mainOptions: null, subIndices: [] };
+          const mainFullH = measureQuestionVariantMm(q, idx + 1, isSolutions, mainFullOpts);
+          if (currentUsedHeightMm + mainFullH <= USABLE_PAGE_HEIGHT_MM) {
+            currentPage.push({ question: q, index: idx, options: mainFullOpts });
+            currentUsedHeightMm += mainFullH;
+            parentPromptPlaced = true;
+          } else {
+            paginateCodeSequence(
+              q.code_snippet,
+              (showPrompt, codeSlice, showBox) => {
+                parentPromptPlaced = true;
+                return {
+                  qIdx: idx,
+                  options: {
+                    showPrompt,
+                    showMainBody: true,
+                    mainOptions: { showPrompt, codeSlice, showBox },
+                    subIndices: []
+                  }
+                };
+              },
+              (showPrompt, codeSlice, showBox) => measureQuestionVariantMm(q, idx + 1, isSolutions, {
+                showPrompt,
+                showMainBody: true,
+                mainOptions: { showPrompt, codeSlice, showBox },
+                subIndices: []
+              })
+            );
+          }
+        } else if (mainType !== "none") {
+          const mainOpts = { showPrompt: true, showMainBody: true, mainOptions: null, subIndices: [] };
+          const mainH = measureQuestionVariantMm(q, idx + 1, isSolutions, mainOpts);
+          if (currentPage.length > 0 && (currentUsedHeightMm + mainH > USABLE_PAGE_HEIGHT_MM)) {
+            flushPage();
+          }
+          currentPage.push({ question: q, index: idx, options: mainOpts });
+          currentUsedHeightMm += mainH;
+          parentPromptPlaced = true;
+        }
 
         q.subparts.forEach((sub, sIdx) => {
           const subType = sub.type || "box";
           const buildSubOpts = (showParent, subOptions) => ({
             showPrompt: showParent,
+            showMainBody: false,
             subIndices: [{ subIdx: sIdx, subOptions }]
           });
 

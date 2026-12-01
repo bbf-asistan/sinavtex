@@ -580,12 +580,25 @@ ${rows}
   }
 
   renderMultipart(q, showSolutions) {
+    const mainType = q.main_type || 'none';
+    let mainBodyTex = '';
+    if (mainType !== 'none') {
+      const mainItem = {
+        ...q,
+        type: mainType,
+        show_answer_box: mainType === 'code' ? (q.main_show_answer_box === true) : true
+      };
+      mainBodyTex = this.renderQuestionBody(mainItem, showSolutions, '') + '\n\\vspace{6pt}\n';
+    }
+
     const subparts = q.subparts || [];
-    return subparts.map(sub => {
+    const subpartsTex = subparts.map(sub => {
       const subPrompt = this.formatLatexText(sub.prompt || '');
       const subBody = this.renderQuestionBody(sub, showSolutions, ` (${sub.label})`);
       return `\\noindent \\textbf{(${sub.label})} \\textbf{(${sub.points} pts.)} ${subPrompt}\n${subBody}`;
     }).join("\n\\vspace{6pt}\n");
+
+    return `${mainBodyTex}${subpartsTex}`;
   }
 
   renderCode(q, showSolutions, solSuffix = '') {
