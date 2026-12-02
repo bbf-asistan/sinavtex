@@ -974,6 +974,8 @@ input:checked + .slider:before {
   padding: 8px;
   margin-top: 4px;
   font-size: 10pt;
+  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* Paper Subsequent Header (Page 2+) */

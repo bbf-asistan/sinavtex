@@ -1787,12 +1787,29 @@ document.addEventListener("DOMContentLoaded", () => {
   function buildQuestionBodyHtml(item, isSolutions, options = null, subLabel = null) {
     const type = item.type || "box";
     const solTitle = subLabel ? `[Solution (${subLabel})]:` : `[Solution]:`;
+    const hasSolText = !!(isSolutions && item.solution);
+    const solSlice = options && options.solutionSlice !== undefined ? options.solutionSlice : item.solution;
+    const showSol = hasSolText && solSlice !== null && (solSlice || !options || options.solutionSlice === undefined);
+
+    if (options && options.solutionOnly) {
+      if (!showSol) return "";
+      const usesBox = (type === "box" || type === "grid" || type === "essay" || (type === "code" && item.show_answer_box !== false));
+      const contTitle = options.isSolContinuation ? `${solTitle} (cont.)` : solTitle;
+      if (usesBox) {
+        return `
+          <div class="paper-q-box" style="min-height: 0; height: auto;">
+            <div class="paper-solution-box"><strong>${contTitle}</strong><br>${formatExamText(solSlice)}</div>
+          </div>
+        `;
+      }
+      return `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${contTitle}</strong><br>${formatExamText(solSlice)}</div>`;
+    }
 
     if (type === "box") {
       const hCm = Math.max(2.0, parseFloat(item.box_height_cm) || (subLabel ? 4.0 : 7.0));
       return `
-        <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>${solTitle}</strong><br>${formatExamText(item.solution)}</div>` : ''}
+        <div class="paper-q-box" style="min-height: ${hCm * 10}mm; height: auto;">
+          ${showSol ? `<div class="paper-solution-box"><strong>${solTitle}</strong><br>${formatExamText(solSlice)}</div>` : ''}
         </div>
       `;
     } else if (type === "lines") {
@@ -1800,7 +1817,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const lines = Array(count).fill('<div class="paper-line"></div>').join("");
       return `
         <div class="paper-q-lines">
-          ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>${solTitle}</strong> ${formatExamText(item.solution)}</div>` : ''}
+          ${showSol ? `<div class="paper-solution-box"><strong>${solTitle}</strong> ${formatExamText(solSlice)}</div>` : ''}
           ${lines}
         </div>
       `;
@@ -1809,20 +1826,25 @@ document.addEventListener("DOMContentLoaded", () => {
       const lines = Array(count).fill('<div class="paper-dotted-line"></div>').join("");
       return `
         <div class="paper-q-lines">
-          ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>${solTitle}</strong> ${formatExamText(item.solution)}</div>` : ''}
+          ${showSol ? `<div class="paper-solution-box"><strong>${solTitle}</strong> ${formatExamText(solSlice)}</div>` : ''}
           ${lines}
         </div>
       `;
     } else if (type === "grid") {
       const hCm = Math.max(2.0, parseFloat(item.box_height_cm) || (subLabel ? 4.0 : 7.0));
       return `
-        <div class="paper-grid-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && item.solution ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>${solTitle}</strong><br>${formatExamText(item.solution)}</div>` : ''}
+        <div class="paper-grid-box" style="min-height: ${hCm * 10}mm; height: auto;">
+          ${showSol ? `<div class="paper-solution-box" style="position: relative; z-index: 2; margin: 4px;"><strong>${solTitle}</strong><br>${formatExamText(solSlice)}</div>` : ''}
         </div>
       `;
     } else if (type === "mcq") {
       const choiceFmt = item.choice_format || "(A)";
-      const choices = (item.choices || []).map((c, cIdx) => {
+      const allChoices = item.choices || [];
+      const [cStart, cEnd] = (options && Array.isArray(options.choiceRange))
+        ? options.choiceRange
+        : [0, allChoices.length];
+      const choices = allChoices.slice(cStart, cEnd).map((c, relIdx) => {
+        const cIdx = cStart + relIdx;
         let lbl = formatChoiceLabel(cIdx, choiceFmt);
         if (lbl.startsWith("[ ]")) {
           const rem = lbl.substring(3).trim();
@@ -1837,10 +1859,14 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("");
       return `
         <div style="margin-left: 8px;">${choices}</div>
-        ${isSolutions && item.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong> ${formatExamText(item.solution)}</div>` : ''}
+        ${showSol ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong> ${formatExamText(solSlice)}</div>` : ''}
       `;
     } else if (type === "tf") {
-      const rows = (item.tf_statements || []).map(s => {
+      const allRows = item.tf_statements || [];
+      const [tStart, tEnd] = (options && Array.isArray(options.tfRange))
+        ? options.tfRange
+        : [0, allRows.length];
+      const rows = allRows.slice(tStart, tEnd).map(s => {
         let ans = "";
         if (isSolutions) {
           ans = `<strong style="color: #003399;">[${s.is_correct ? 'TRUE' : 'FALSE'}]</strong> `;
@@ -1854,7 +1880,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }).join("");
       return `
         <div style="margin-left: 4px;">${rows}</div>
-        ${isSolutions && item.solution ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong> ${formatExamText(item.solution)}</div>` : ''}
+        ${showSol ? `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong> ${formatExamText(solSlice)}</div>` : ''}
       `;
     } else if (type === "code") {
       const hCm = Math.max(2.0, parseFloat(item.box_height_cm) || (subLabel ? 4.0 : 6.0));
@@ -1868,19 +1894,19 @@ document.addEventListener("DOMContentLoaded", () => {
       let boxHtml = "";
       if (includeTail) {
         if (boxEnabled) {
-          boxHtml = `<div class="paper-q-box" style="height: ${hCm * 10}mm;">
-            ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>${solTitle}</strong><br>${formatExamText(item.solution)}</div>` : ''}
+          boxHtml = `<div class="paper-q-box" style="min-height: ${hCm * 10}mm; height: auto;">
+            ${showSol ? `<div class="paper-solution-box"><strong>${solTitle}</strong><br>${formatExamText(solSlice)}</div>` : ''}
           </div>`;
-        } else if (isSolutions && item.solution) {
-          boxHtml = `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong><br>${formatExamText(item.solution)}</div>`;
+        } else if (showSol) {
+          boxHtml = `<div class="paper-solution-box" style="margin-top: 6px;"><strong>${solTitle}</strong><br>${formatExamText(solSlice)}</div>`;
         }
       }
       return `${codeHtml}${boxHtml}`;
     } else if (type === "essay") {
       const hCm = Math.max(4.0, parseFloat(item.box_height_cm) || 8.0);
       return `
-        <div class="paper-q-box" style="height: ${hCm * 10}mm;">
-          ${isSolutions && item.solution ? `<div class="paper-solution-box"><strong>[Grading Rubric & Model Answer]:</strong><br>${formatExamText(item.solution)}</div>` : ''}
+        <div class="paper-q-box" style="min-height: ${hCm * 10}mm; height: auto;">
+          ${showSol ? `<div class="paper-solution-box"><strong>[Grading Rubric & Model Answer]:</strong><br>${formatExamText(solSlice)}</div>` : ''}
         </div>
       `;
     }
@@ -2143,10 +2169,56 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     };
 
-    const paginateCodeSequence = (codeSnippet, makeOptions, measureOptions) => {
+    const paginateSolutionSequence = (solText, makeSolOptions, measureSolOptions) => {
+      if (!solText) return;
+      const solLines = solText.split("\n");
+      let lineCursor = 0;
+      let isCont = false;
+
+      while (lineCursor < solLines.length) {
+        const availH = USABLE_PAGE_HEIGHT_MM - currentUsedHeightMm;
+        let lo = 1;
+        let hi = solLines.length - lineCursor;
+        let best = 0;
+
+        while (lo <= hi) {
+          const mid = Math.floor((lo + hi) / 2);
+          const slice = solLines.slice(lineCursor, lineCursor + mid).join("\n");
+          const h = measureSolOptions(slice, isCont);
+          if (h <= availH) {
+            best = mid;
+            lo = mid + 1;
+          } else {
+            hi = mid - 1;
+          }
+        }
+
+        if (best === 0) {
+          if (currentPage.length > 0) {
+            flushPage();
+            continue;
+          }
+          best = 1;
+        }
+
+        const slice = solLines.slice(lineCursor, lineCursor + best).join("\n");
+        const h = measureSolOptions(slice, isCont);
+        const { qIdx, options } = makeSolOptions(slice, isCont);
+        currentPage.push({ question: questions[qIdx], index: qIdx, options });
+        currentUsedHeightMm += h;
+        lineCursor += best;
+        isCont = true;
+
+        if (lineCursor < solLines.length) {
+          flushPage();
+        }
+      }
+    };
+
+    const paginateCodeSequence = (codeSnippet, solText, makeOptions, measureOptions, makeSolOnlyOptions, measureSolOnlyOptions) => {
       const codeLines = (codeSnippet || "").split("\n");
       const firstTwoLines = codeLines.slice(0, Math.min(2, codeLines.length)).join("\n");
-      const minStartH = measureOptions(true, firstTwoLines, false);
+      const minStartH = measureOptions(true, firstTwoLines, false, null);
 
       if (currentPage.length > 0 && (currentUsedHeightMm + minStartH > USABLE_PAGE_HEIGHT_MM)) {
         flushPage();
@@ -2167,7 +2239,7 @@ document.addEventListener("DOMContentLoaded", () => {
           while (lo <= hi) {
             const mid = Math.floor((lo + hi) / 2);
             const slice = codeLines.slice(lineCursor, lineCursor + mid).join("\n");
-            const h = measureOptions(!firstChunkPlaced, slice, false);
+            const h = measureOptions(!firstChunkPlaced, slice, false, null);
             if (h <= availH) {
               best = mid;
               lo = mid + 1;
@@ -2188,37 +2260,62 @@ document.addEventListener("DOMContentLoaded", () => {
           const isLastCodeChunk = (lineCursor + best >= codeLines.length);
 
           if (isLastCodeChunk) {
-            const hWithBox = measureOptions(!firstChunkPlaced, slice, true);
+            const hWithBox = measureOptions(!firstChunkPlaced, slice, true, undefined);
             if (hWithBox <= availH) {
-              const { qIdx, options } = makeOptions(!firstChunkPlaced, slice, true);
+              const { qIdx, options } = makeOptions(!firstChunkPlaced, slice, true, undefined);
               currentPage.push({ question: questions[qIdx], index: qIdx, options });
               currentUsedHeightMm += hWithBox;
               lineCursor += best;
               firstChunkPlaced = true;
               boxPlaced = true;
             } else {
-              const { qIdx, options } = makeOptions(!firstChunkPlaced, slice, false);
-              currentPage.push({ question: questions[qIdx], index: qIdx, options });
-              lineCursor += best;
-              firstChunkPlaced = true;
-              flushPage();
+              const hWithEmptyBox = measureOptions(!firstChunkPlaced, slice, true, null);
+              if (isSolutions && solText && hWithEmptyBox <= availH) {
+                const { qIdx, options } = makeOptions(!firstChunkPlaced, slice, true, null);
+                currentPage.push({ question: questions[qIdx], index: qIdx, options });
+                currentUsedHeightMm += hWithEmptyBox;
+                lineCursor += best;
+                firstChunkPlaced = true;
+                boxPlaced = true;
+                flushPage();
+                paginateSolutionSequence(solText, makeSolOnlyOptions, measureSolOnlyOptions);
+              } else {
+                const { qIdx, options } = makeOptions(!firstChunkPlaced, slice, false, null);
+                currentPage.push({ question: questions[qIdx], index: qIdx, options });
+                lineCursor += best;
+                firstChunkPlaced = true;
+                flushPage();
+              }
             }
           } else {
-            const { qIdx, options } = makeOptions(!firstChunkPlaced, slice, false);
+            const { qIdx, options } = makeOptions(!firstChunkPlaced, slice, false, null);
             currentPage.push({ question: questions[qIdx], index: qIdx, options });
             lineCursor += best;
             firstChunkPlaced = true;
             flushPage();
           }
         } else {
-          const hBox = measureOptions(false, null, true);
+          const hBox = measureOptions(false, null, true, undefined);
           if (currentPage.length > 0 && (currentUsedHeightMm + hBox > USABLE_PAGE_HEIGHT_MM)) {
             flushPage();
           }
-          const { qIdx, options } = makeOptions(false, null, true);
-          currentPage.push({ question: questions[qIdx], index: qIdx, options });
-          currentUsedHeightMm += hBox;
-          boxPlaced = true;
+          const availForBox = USABLE_PAGE_HEIGHT_MM - currentUsedHeightMm;
+          if (hBox <= availForBox || !isSolutions || !solText) {
+            const { qIdx, options } = makeOptions(false, null, true, undefined);
+            currentPage.push({ question: questions[qIdx], index: qIdx, options });
+            currentUsedHeightMm += hBox;
+            boxPlaced = true;
+          } else {
+            const hEmptyBox = measureOptions(false, null, true, null);
+            if (hEmptyBox <= availForBox) {
+              const { qIdx, options } = makeOptions(false, null, true, null);
+              currentPage.push({ question: questions[qIdx], index: qIdx, options });
+              currentUsedHeightMm += hEmptyBox;
+              flushPage();
+            }
+            paginateSolutionSequence(solText, makeSolOnlyOptions, measureSolOnlyOptions);
+            boxPlaced = true;
+          }
         }
       }
     };
@@ -2230,14 +2327,26 @@ document.addEventListener("DOMContentLoaded", () => {
       if (q.type === "code" && (currentUsedHeightMm + qHeight > USABLE_PAGE_HEIGHT_MM)) {
         paginateCodeSequence(
           q.code_snippet,
-          (showPrompt, codeSlice, showBox) => ({
+          q.solution,
+          (showPrompt, codeSlice, showBox, solutionSlice) => ({
             qIdx: idx,
-            options: { showPrompt, codeSlice, showBox }
+            options: { showPrompt, codeSlice, showBox, solutionSlice }
           }),
-          (showPrompt, codeSlice, showBox) => measureQuestionVariantMm(q, idx + 1, isSolutions, {
+          (showPrompt, codeSlice, showBox, solutionSlice) => measureQuestionVariantMm(q, idx + 1, isSolutions, {
             showPrompt,
             codeSlice,
-            showBox
+            showBox,
+            solutionSlice
+          }),
+          (solSlice, isCont) => ({
+            qIdx: idx,
+            options: { showPrompt: false, solutionOnly: true, solutionSlice: solSlice, isSolContinuation: isCont }
+          }),
+          (solSlice, isCont) => measureQuestionVariantMm(q, idx + 1, isSolutions, {
+            showPrompt: false,
+            solutionOnly: true,
+            solutionSlice: solSlice,
+            isSolContinuation: isCont
           })
         );
       } else if (q.type === "multipart" && Array.isArray(q.subparts) && q.subparts.length > 0 && (currentUsedHeightMm + qHeight > USABLE_PAGE_HEIGHT_MM)) {
@@ -2254,22 +2363,38 @@ document.addEventListener("DOMContentLoaded", () => {
           } else {
             paginateCodeSequence(
               q.code_snippet,
-              (showPrompt, codeSlice, showBox) => {
+              q.main_show_answer_box ? q.solution : "",
+              (showPrompt, codeSlice, showBox, solutionSlice) => {
                 parentPromptPlaced = true;
                 return {
                   qIdx: idx,
                   options: {
                     showPrompt,
                     showMainBody: true,
-                    mainOptions: { showPrompt, codeSlice, showBox },
+                    mainOptions: { showPrompt, codeSlice, showBox, solutionSlice },
                     subIndices: []
                   }
                 };
               },
-              (showPrompt, codeSlice, showBox) => measureQuestionVariantMm(q, idx + 1, isSolutions, {
+              (showPrompt, codeSlice, showBox, solutionSlice) => measureQuestionVariantMm(q, idx + 1, isSolutions, {
                 showPrompt,
                 showMainBody: true,
-                mainOptions: { showPrompt, codeSlice, showBox },
+                mainOptions: { showPrompt, codeSlice, showBox, solutionSlice },
+                subIndices: []
+              }),
+              (solSlice, isCont) => ({
+                qIdx: idx,
+                options: {
+                  showPrompt: false,
+                  showMainBody: true,
+                  mainOptions: { solutionOnly: true, solutionSlice: solSlice, isSolContinuation: isCont },
+                  subIndices: []
+                }
+              }),
+              (solSlice, isCont) => measureQuestionVariantMm(q, idx + 1, isSolutions, {
+                showPrompt: false,
+                showMainBody: true,
+                mainOptions: { solutionOnly: true, solutionSlice: solSlice, isSolContinuation: isCont },
                 subIndices: []
               })
             );
@@ -2304,19 +2429,30 @@ document.addEventListener("DOMContentLoaded", () => {
             } else {
               paginateCodeSequence(
                 sub.code_snippet,
-                (showSubPrompt, codeSlice, showBox) => {
+                sub.solution,
+                (showSubPrompt, codeSlice, showBox, solutionSlice) => {
                   const showParent = !parentPromptPlaced;
                   parentPromptPlaced = true;
                   return {
                     qIdx: idx,
-                    options: buildSubOpts(showParent, { showPrompt: showSubPrompt, codeSlice, showBox })
+                    options: buildSubOpts(showParent, { showPrompt: showSubPrompt, codeSlice, showBox, solutionSlice })
                   };
                 },
-                (showSubPrompt, codeSlice, showBox) => measureQuestionVariantMm(
+                (showSubPrompt, codeSlice, showBox, solutionSlice) => measureQuestionVariantMm(
                   q,
                   idx + 1,
                   isSolutions,
-                  buildSubOpts(!parentPromptPlaced, { showPrompt: showSubPrompt, codeSlice, showBox })
+                  buildSubOpts(!parentPromptPlaced, { showPrompt: showSubPrompt, codeSlice, showBox, solutionSlice })
+                ),
+                (solSlice, isCont) => ({
+                  qIdx: idx,
+                  options: buildSubOpts(false, { showPrompt: false, solutionOnly: true, solutionSlice: solSlice, isSolContinuation: isCont })
+                }),
+                (solSlice, isCont) => measureQuestionVariantMm(
+                  q,
+                  idx + 1,
+                  isSolutions,
+                  buildSubOpts(false, { showPrompt: false, solutionOnly: true, solutionSlice: solSlice, isSolContinuation: isCont })
                 )
               );
             }
@@ -2326,19 +2462,66 @@ document.addEventListener("DOMContentLoaded", () => {
             if (currentPage.length > 0 && (currentUsedHeightMm + subH > USABLE_PAGE_HEIGHT_MM)) {
               flushPage();
             }
-            currentPage.push({ question: q, index: idx, options: subOpts });
-            currentUsedHeightMm += subH;
-            parentPromptPlaced = true;
+            const availSubH = USABLE_PAGE_HEIGHT_MM - currentUsedHeightMm;
+            if (subH > availSubH && isSolutions && sub.solution) {
+              const subNoSolOpts = buildSubOpts(!parentPromptPlaced, { solutionSlice: null });
+              const subNoSolH = measureQuestionVariantMm(q, idx + 1, isSolutions, subNoSolOpts);
+              if (currentPage.length > 0 && (currentUsedHeightMm + subNoSolH > USABLE_PAGE_HEIGHT_MM)) {
+                flushPage();
+              }
+              currentPage.push({ question: q, index: idx, options: buildSubOpts(!parentPromptPlaced, { solutionSlice: null }) });
+              currentUsedHeightMm += subNoSolH;
+              parentPromptPlaced = true;
+              paginateSolutionSequence(
+                sub.solution,
+                (solSlice, isCont) => ({
+                  qIdx: idx,
+                  options: buildSubOpts(false, { showPrompt: false, solutionOnly: true, solutionSlice: solSlice, isSolContinuation: isCont })
+                }),
+                (solSlice, isCont) => measureQuestionVariantMm(
+                  q,
+                  idx + 1,
+                  isSolutions,
+                  buildSubOpts(false, { showPrompt: false, solutionOnly: true, solutionSlice: solSlice, isSolContinuation: isCont })
+                )
+              );
+            } else {
+              currentPage.push({ question: q, index: idx, options: subOpts });
+              currentUsedHeightMm += subH;
+              parentPromptPlaced = true;
+            }
           }
         });
       } else {
-        // Break page only if adding this question overflows the full 255mm printable page
         if (!isFirstOnPage && (currentUsedHeightMm + qHeight > USABLE_PAGE_HEIGHT_MM)) {
           flushPage();
         }
 
-        currentPage.push({ question: q, index: idx, options: null });
-        currentUsedHeightMm += qHeight;
+        const availH = USABLE_PAGE_HEIGHT_MM - currentUsedHeightMm;
+        if (qHeight > availH && isSolutions && q.solution) {
+          const qNoSolH = measureQuestionVariantMm(q, idx + 1, isSolutions, { solutionSlice: null });
+          if (currentPage.length > 0 && (currentUsedHeightMm + qNoSolH > USABLE_PAGE_HEIGHT_MM)) {
+            flushPage();
+          }
+          currentPage.push({ question: q, index: idx, options: { solutionSlice: null } });
+          currentUsedHeightMm += qNoSolH;
+          paginateSolutionSequence(
+            q.solution,
+            (solSlice, isCont) => ({
+              qIdx: idx,
+              options: { showPrompt: false, solutionOnly: true, solutionSlice: solSlice, isSolContinuation: isCont }
+            }),
+            (solSlice, isCont) => measureQuestionVariantMm(q, idx + 1, isSolutions, {
+              showPrompt: false,
+              solutionOnly: true,
+              solutionSlice: solSlice,
+              isSolContinuation: isCont
+            })
+          );
+        } else {
+          currentPage.push({ question: q, index: idx, options: null });
+          currentUsedHeightMm += qHeight;
+        }
       }
 
       // If user explicitly checked page_break_after or this is the last question
