@@ -2129,8 +2129,8 @@ document.addEventListener("DOMContentLoaded", () => {
     // Measure actual rendered DOM heights with zero guessing
     const { header1H, header2H, qHeights } = measureExamElements(meta, questions, totalPts, isSolutions);
 
-    // Exact usable A4 height: 297mm - 20mm (top padding) - 22mm (bottom padding) = 255mm
-    const USABLE_PAGE_HEIGHT_MM = 255;
+    // Usable A4 height with safety margin above footer (297mm - 20mm top - 22mm bottom - 9mm margin = 246mm)
+    const USABLE_PAGE_HEIGHT_MM = 246;
     const pages = [];
     let currentPage = [];
     let currentUsedHeightMm = header1H;

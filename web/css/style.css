@@ -1176,10 +1176,12 @@ input:checked + .slider:before {
   .paper-page {
     width: 210mm !important;
     max-width: 210mm !important;
-    min-height: 295mm !important;
-    height: auto !important;
+    min-height: 296.5mm !important;
+    height: 296.5mm !important;
+    max-height: 296.5mm !important;
+    overflow: hidden !important;
     box-sizing: border-box !important;
-    padding: 20mm 18mm 20mm 18mm !important;
+    padding: 20mm 18mm 22mm 18mm !important;
     box-shadow: none !important;
     border: none !important;
     margin: 0 !important;
