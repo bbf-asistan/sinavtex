@@ -1002,6 +1002,133 @@ input:checked + .slider:before {
   color: #C9C9C9;
 }
 
+/* Optical Answer Sheet */
+.paper-optical-sheet {
+  border: 1px solid #000000;
+  padding: 10px 12px;
+  margin-top: 8px;
+  background: #ffffff;
+  color: #000000;
+}
+
+.paper-optical-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1.5px solid #000000;
+  padding-bottom: 6px;
+  margin-bottom: 10px;
+}
+
+.paper-optical-title {
+  font-size: 12pt;
+  font-weight: bold;
+  letter-spacing: 0.5px;
+}
+
+.paper-optical-meta {
+  font-size: 9pt;
+  color: #333333;
+}
+
+.paper-optical-top-grid {
+  display: flex;
+  gap: 14px;
+  margin-bottom: 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #000000;
+  align-items: flex-start;
+}
+
+.paper-optical-info-box {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 9.5pt;
+}
+
+.paper-optical-field {
+  border: 0.5px solid #000000;
+  padding: 5px 8px;
+}
+
+.paper-optical-id-box {
+  border: 0.5px solid #000000;
+  padding: 6px 8px;
+}
+
+.paper-optical-id-title {
+  font-size: 8.5pt;
+  font-weight: bold;
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.paper-optical-id-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.paper-optical-id-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.paper-optical-answers-grid {
+  display: grid;
+  gap: 10px 16px;
+  align-items: start;
+}
+
+.paper-optical-col {
+  border: 0.5px solid #cccccc;
+  padding: 6px 8px;
+}
+
+.paper-optical-q-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2.5px 0;
+}
+
+.paper-optical-q-num {
+  font-size: 9pt;
+  font-weight: bold;
+  min-width: 22px;
+  text-align: right;
+}
+
+.paper-optical-bubbles {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.paper-optical-bubble {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 0.9px solid #000000;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 7.5pt;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.paper-optical-bubble.filled {
+  background: #003399;
+  border-color: #003399;
+  color: #ffffff;
+  font-weight: bold;
+}
+
 /* LaTeX Source View Tab */
 .latex-source-view {
   flex: 1;

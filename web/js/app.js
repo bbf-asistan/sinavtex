@@ -37,6 +37,12 @@ document.addEventListener("DOMContentLoaded", () => {
         instructors: false,
         page_number: true
       },
+      show_optical_sheet: false,
+      optical_auto_count: true,
+      optical_question_count: 20,
+      optical_choice_count: 5,
+      optical_include_id: true,
+      optical_new_page: true,
       logo_path: "logo.jpg"
     },
     questions: [
@@ -114,6 +120,13 @@ document.addEventListener("DOMContentLoaded", () => {
   const metaFooterColorHex = document.getElementById("metaFooterColorHex");
   const btnResetFooterColor = document.getElementById("btnResetFooterColor");
   const footerFieldCheckboxes = document.querySelectorAll(".footer-field-cb");
+  const btnToggleOptical = document.getElementById("btnToggleOptical");
+  const opticalSettingsBody = document.getElementById("opticalSettingsBody");
+  const metaOpticalAutoCount = document.getElementById("metaOpticalAutoCount");
+  const metaOpticalCount = document.getElementById("metaOpticalCount");
+  const metaOpticalChoices = document.getElementById("metaOpticalChoices");
+  const metaOpticalIncludeId = document.getElementById("metaOpticalIncludeId");
+  const metaOpticalNewPage = document.getElementById("metaOpticalNewPage");
 
   // Modals
   const randomizerModal = document.getElementById("randomizerModal");
@@ -386,6 +399,51 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
 
+    // Optical Answer Sheet Handlers
+    if (btnToggleOptical) {
+      btnToggleOptical.addEventListener("click", () => {
+        examData.metadata.show_optical_sheet = !examData.metadata.show_optical_sheet;
+        updateOpticalButtonState();
+        renderLivePreview();
+      });
+    }
+
+    if (metaOpticalAutoCount) {
+      metaOpticalAutoCount.addEventListener("change", (e) => {
+        examData.metadata.optical_auto_count = e.target.checked;
+        if (metaOpticalCount) metaOpticalCount.disabled = e.target.checked;
+        renderLivePreview();
+      });
+    }
+
+    if (metaOpticalCount) {
+      metaOpticalCount.addEventListener("input", (e) => {
+        examData.metadata.optical_question_count = Math.max(1, Math.min(100, parseInt(e.target.value) || 20));
+        renderLivePreview();
+      });
+    }
+
+    if (metaOpticalChoices) {
+      metaOpticalChoices.addEventListener("change", (e) => {
+        examData.metadata.optical_choice_count = parseInt(e.target.value) || 5;
+        renderLivePreview();
+      });
+    }
+
+    if (metaOpticalIncludeId) {
+      metaOpticalIncludeId.addEventListener("change", (e) => {
+        examData.metadata.optical_include_id = e.target.checked;
+        renderLivePreview();
+      });
+    }
+
+    if (metaOpticalNewPage) {
+      metaOpticalNewPage.addEventListener("change", (e) => {
+        examData.metadata.optical_new_page = e.target.checked;
+        renderLivePreview();
+      });
+    }
+
     // Add Question buttons
     document.querySelectorAll(".add-q-btn").forEach(btn => {
       btn.addEventListener("click", () => {
@@ -478,6 +536,22 @@ document.addEventListener("DOMContentLoaded", () => {
       btnToggleFooter.title = isShown
         ? 'Alt Bilgiyi Sınav Kağıdında Gizle'
         : 'Alt Bilgiyi Sınav Kağıdında Göster';
+    }
+  }
+
+  // --- Update Optical Sheet Button Icon & State ---
+  function updateOpticalButtonState() {
+    const isShown = !!(examData.metadata && examData.metadata.show_optical_sheet);
+    if (btnToggleOptical) {
+      btnToggleOptical.innerHTML = isShown
+        ? '<i class="fa-solid fa-eye text-primary"></i>'
+        : '<i class="fa-solid fa-eye-slash text-muted"></i>';
+      btnToggleOptical.title = isShown
+        ? 'Optik Formu Sınav Sonundan Kaldır'
+        : 'Sınav Sonuna Optik Form Ekle';
+    }
+    if (opticalSettingsBody) {
+      opticalSettingsBody.style.display = isShown ? "flex" : "none";
     }
   }
 
@@ -579,6 +653,17 @@ document.addEventListener("DOMContentLoaded", () => {
     updateInstructorsButtonState();
     updateLogoButtonState();
     updateFooterButtonState();
+    updateOpticalButtonState();
+
+    const isOpticalAuto = meta.optical_auto_count !== false;
+    if (metaOpticalAutoCount) metaOpticalAutoCount.checked = isOpticalAuto;
+    if (metaOpticalCount) {
+      metaOpticalCount.value = parseInt(meta.optical_question_count) || 20;
+      metaOpticalCount.disabled = isOpticalAuto;
+    }
+    if (metaOpticalChoices) metaOpticalChoices.value = String(parseInt(meta.optical_choice_count) || 5);
+    if (metaOpticalIncludeId) metaOpticalIncludeId.checked = meta.optical_include_id !== false;
+    if (metaOpticalNewPage) metaOpticalNewPage.checked = meta.optical_new_page !== false;
 
     const footerColor = (meta.footer_color || "#C9C9C9").toUpperCase();
     if (metaFooterColor) metaFooterColor.value = /^#[0-9A-F]{6}$/i.test(footerColor) ? footerColor : "#C9C9C9";
@@ -2108,6 +2193,104 @@ document.addEventListener("DOMContentLoaded", () => {
     `;
   }
 
+  function collectOpticalMcqItems(questions) {
+    const items = [];
+    (questions || []).forEach(q => {
+      if (q.type === "mcq") {
+        items.push(q);
+      } else if (q.type === "multipart") {
+        if (q.main_type === "mcq") items.push(q);
+        (q.subparts || []).forEach(sub => {
+          if ((sub.type || "box") === "mcq") items.push(sub);
+        });
+      }
+    });
+    return items;
+  }
+
+  function buildOpticalSheetHtml(meta, questions, isSolutions) {
+    const mcqItems = collectOpticalMcqItems(questions);
+    const autoCount = meta.optical_auto_count !== false;
+    const manualCount = Math.max(1, Math.min(100, parseInt(meta.optical_question_count) || 20));
+    const totalQ = autoCount ? (mcqItems.length > 0 ? mcqItems.length : manualCount) : manualCount;
+    const choiceCount = Math.max(4, Math.min(5, parseInt(meta.optical_choice_count) || 5));
+    const includeId = meta.optical_include_id !== false;
+    const letters = ["A", "B", "C", "D", "E"].slice(0, choiceCount);
+
+    const courseCodeName = [escapeHtml(meta.course_code || ""), escapeHtml(meta.course_name || "")].filter(Boolean).join(" ");
+    const termExam = [escapeHtml(meta.term || ""), escapeHtml(meta.exam_type || "")].filter(Boolean).join(" • ");
+
+    let topGridHtml = "";
+    if (includeId) {
+      const idCols = 9;
+      const digits = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+      const idGridRows = digits.map(d => {
+        const bubbles = Array.from({ length: idCols }, () => `<span class="paper-optical-bubble">${d}</span>`).join("");
+        return `<div class="paper-optical-id-row">${bubbles}</div>`;
+      }).join("");
+
+      const bookletLetters = ["A", "B", "C", "D"];
+      const bookletVal = (meta.booklet_version || "").trim().toUpperCase();
+      const bookletBubbles = bookletLetters.map(b => {
+        const isFilled = isSolutions && bookletVal === b;
+        return `<span class="paper-optical-bubble${isFilled ? ' filled' : ''}">${b}</span>`;
+      }).join("");
+
+      topGridHtml = `
+        <div class="paper-optical-top-grid">
+          <div class="paper-optical-info-box">
+            <div class="paper-optical-field"><strong>Name &amp; Surname:</strong></div>
+            <div class="paper-optical-field"><strong>Student ID:</strong></div>
+            <div class="paper-optical-field" style="display: flex; align-items: center; justify-content: space-between;">
+              <strong>Booklet:</strong>
+              <span class="paper-optical-bubbles">${bookletBubbles}</span>
+            </div>
+            <div class="paper-optical-field" style="min-height: 24px;"><strong>Signature:</strong></div>
+          </div>
+          <div class="paper-optical-id-box">
+            <div class="paper-optical-id-title">STUDENT ID</div>
+            <div class="paper-optical-id-grid">${idGridRows}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    const rowsPerCol = totalQ <= 20 ? 10 : (totalQ <= 45 ? 15 : 20);
+    const colCount = Math.ceil(totalQ / rowsPerCol);
+    const colsHtml = Array.from({ length: colCount }, (_, colIdx) => {
+      const start = colIdx * rowsPerCol;
+      const end = Math.min(totalQ, start + rowsPerCol);
+      const rowsHtml = [];
+      for (let i = start; i < end; i++) {
+        const mcq = mcqItems[i];
+        const bubblesHtml = letters.map((ltr, cIdx) => {
+          const isFilled = !!(isSolutions && mcq && Array.isArray(mcq.choices) && mcq.choices[cIdx] && mcq.choices[cIdx].is_correct);
+          return `<span class="paper-optical-bubble${isFilled ? ' filled' : ''}">${ltr}</span>`;
+        }).join("");
+        rowsHtml.push(`
+          <div class="paper-optical-q-row">
+            <span class="paper-optical-q-num">${i + 1}.</span>
+            <span class="paper-optical-bubbles">${bubblesHtml}</span>
+          </div>
+        `);
+      }
+      return `<div class="paper-optical-col">${rowsHtml.join("")}</div>`;
+    }).join("");
+
+    return `
+      <div class="paper-optical-sheet">
+        <div class="paper-optical-header">
+          <div class="paper-optical-title">OPTICAL ANSWER SHEET</div>
+          <div class="paper-optical-meta">${[courseCodeName, termExam].filter(Boolean).join(" — ")}</div>
+        </div>
+        ${topGridHtml}
+        <div class="paper-optical-answers-grid" style="grid-template-columns: repeat(${Math.min(colCount, 4)}, minmax(0, 1fr));">
+          ${colsHtml}
+        </div>
+      </div>
+    `;
+  }
+
   // --- Real DOM Measurement for Pixel-Perfect A4 Pagination ---
   function measureExamElements(meta, questions, totalPts, isSolutions) {
     if (typeof document === "undefined" || !document.body) {
@@ -2591,6 +2774,31 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
+    if (meta.show_optical_sheet) {
+      const opticalNewPage = meta.optical_new_page !== false;
+      if (opticalNewPage) {
+        flushPage();
+        currentPage.push({ isOpticalSheet: true });
+        pages.push([...currentPage]);
+        currentPage = [];
+      } else {
+        const testDiv = document.createElement("div");
+        testDiv.className = "paper-page";
+        testDiv.style.cssText = "position: absolute; left: -9999px; top: 0; width: 210mm; min-height: 0; height: auto; padding: 20mm 18mm 22mm 18mm; box-sizing: border-box; visibility: hidden; pointer-events: none;";
+        testDiv.innerHTML = buildOpticalSheetHtml(meta, questions, isSolutions);
+        document.body.appendChild(testDiv);
+        const optH = (testDiv.firstElementChild ? testDiv.firstElementChild.getBoundingClientRect().height + 12 : 120) * (25.4 / 96);
+        document.body.removeChild(testDiv);
+
+        if (currentPage.length > 0 && (currentUsedHeightMm + optH > USABLE_PAGE_HEIGHT_MM)) {
+          flushPage();
+        }
+        currentPage.push({ isOpticalSheet: true });
+        pages.push([...currentPage]);
+        currentPage = [];
+      }
+    }
+
     if (pages.length === 0) {
       pages.push([]);
     }
@@ -2610,8 +2818,11 @@ document.addEventListener("DOMContentLoaded", () => {
         ? buildPage1HeaderHtml(meta, questions, totalPts)
         : buildSubsequentHeaderHtml(meta);
 
-      const questionsHtml = pageQuestions.map(({ question: q, index: qIdx, options }) => {
-        return buildSingleQuestionHtml(q, qIdx + 1, isSolutions, options || null);
+      const questionsHtml = pageQuestions.map(item => {
+        if (item.isOpticalSheet) {
+          return buildOpticalSheetHtml(meta, questions, isSolutions);
+        }
+        return buildSingleQuestionHtml(item.question, item.index + 1, isSolutions, item.options || null);
       }).join("");
 
       const footerHtml = buildFooterHtml(meta, pageNum, totalPageCount);

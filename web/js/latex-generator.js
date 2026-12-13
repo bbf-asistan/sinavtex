@@ -97,8 +97,9 @@ class ClientLatexGenerator {
       "\\begin{document}\n",
       this.generatePage1Header(),
       this.generateQuestions(),
+      this.generateOpticalSheet(),
       "\\end{document}"
-    ];
+    ].filter(Boolean);
     return sections.join("\n");
   }
 
@@ -642,6 +643,110 @@ ${sol}}
     }
     return `\\begin{tcolorbox}[height=${h}cm]
 \\vspace*{${(h - 0.5).toFixed(1)}cm}
+\\end{tcolorbox}`;
+  }
+
+  generateOpticalSheet() {
+    const meta = this.exam.metadata || {};
+    if (!meta.show_optical_sheet) return "";
+
+    const questions = this.exam.questions || [];
+    const showSolutions = !!this.exam.show_solutions;
+    const mcqItems = [];
+    questions.forEach(q => {
+      if (q.type === "mcq") {
+        mcqItems.push(q);
+      } else if (q.type === "multipart") {
+        if (q.main_type === "mcq") mcqItems.push(q);
+        (q.subparts || []).forEach(sub => {
+          if ((sub.type || "box") === "mcq") mcqItems.push(sub);
+        });
+      }
+    });
+
+    const autoCount = meta.optical_auto_count !== false;
+    const manualCount = Math.max(1, Math.min(100, parseInt(meta.optical_question_count) || 20));
+    const totalQ = autoCount ? (mcqItems.length > 0 ? mcqItems.length : manualCount) : manualCount;
+    const choiceCount = Math.max(4, Math.min(5, parseInt(meta.optical_choice_count) || 5));
+    const includeId = meta.optical_include_id !== false;
+    const newPage = meta.optical_new_page !== false;
+    const letters = ["A", "B", "C", "D", "E"].slice(0, choiceCount);
+
+    const bubble = (ltr, filled = false) => filled
+      ? `\\tikz[baseline=-0.6ex]\\fill[solutionblue] (0,0) circle (2.0mm) node[white]{\\tiny\\textbf{${ltr}}};`
+      : `\\tikz[baseline=-0.6ex]\\draw (0,0) circle (2.0mm) node{\\tiny ${ltr}};`;
+
+    const courseCodeName = [meta.course_code, meta.course_name].filter(Boolean).join(" ");
+    const termExam = [meta.term, meta.exam_type].filter(Boolean).join(" --- ");
+    const headerInfo = [courseCodeName, termExam].filter(Boolean).join(" — ");
+
+    let topBlockTex = "";
+    if (includeId) {
+      const bookletVal = (meta.booklet_version || "").trim().toUpperCase();
+      const bookletBubbles = ["A", "B", "C", "D"].map(b => bubble(b, showSolutions && bookletVal === b)).join(" ");
+      const idRows = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(d =>
+        Array.from({ length: 9 }, () => bubble(d, false)).join(" ")
+      ).join(" \\\\[2pt]\n");
+
+      topBlockTex = `\\noindent
+\\begin{minipage}[t]{0.46\\textwidth}
+  \\vspace{0pt}
+  \\begin{tabular}{|p{0.92\\linewidth}|}
+  \\hline
+  \\textbf{Name \\& Surname:} \\\\[8pt] \\hline
+  \\textbf{Student ID:} \\\\[8pt] \\hline
+  \\textbf{Booklet:} \\hfill ${bookletBubbles} \\\\[4pt] \\hline
+  \\textbf{Signature:} \\\\[14pt] \\hline
+  \\end{tabular}
+\\end{minipage}\\hfill
+\\begin{minipage}[t]{0.50\\textwidth}
+  \\vspace{0pt}
+  \\centering
+  \\begin{tcolorbox}[boxrule=0.25pt, sharp corners, colback=white, colframe=black, top=3pt, bottom=3pt, left=4pt, right=4pt]
+  \\centering\\textbf{\\footnotesize STUDENT ID}\\\\[3pt]
+  ${idRows}
+  \\end{tcolorbox}
+\\end{minipage}
+
+\\vspace{8pt}
+`;
+    }
+
+    const rowsPerCol = totalQ <= 20 ? 10 : (totalQ <= 45 ? 15 : 20);
+    const colCount = Math.min(4, Math.ceil(totalQ / rowsPerCol));
+    const actualRowsPerCol = Math.ceil(totalQ / colCount);
+    const colWidth = (0.96 / colCount).toFixed(2);
+
+    const colsTex = Array.from({ length: colCount }, (_, colIdx) => {
+      const start = colIdx * actualRowsPerCol;
+      const end = Math.min(totalQ, start + actualRowsPerCol);
+      const rows = [];
+      for (let i = start; i < end; i++) {
+        const mcq = mcqItems[i];
+        const bbs = letters.map((ltr, cIdx) => {
+          const filled = !!(showSolutions && mcq && Array.isArray(mcq.choices) && mcq.choices[cIdx] && mcq.choices[cIdx].is_correct);
+          return bubble(ltr, filled);
+        }).join(" ");
+        rows.push(`\\textbf{${i + 1}.} \\hfill ${bbs}`);
+      }
+      return `\\begin{minipage}[t]{${colWidth}\\textwidth}
+  \\vspace{0pt}
+  \\begin{tcolorbox}[boxrule=0.25pt, sharp corners, colback=white, colframe=black!40, top=4pt, bottom=4pt, left=5pt, right=5pt]
+  ${rows.join(" \\\\[4pt]\n  ")}
+  \\end{tcolorbox}
+\\end{minipage}`;
+    }).join("\\hfill\n");
+
+    const prefix = newPage ? "\n\\newpage\n" : "\n\\vspace{12pt}\n";
+    return `${prefix}% ================= OPTICAL ANSWER SHEET =================
+\\begin{tcolorbox}[boxrule=0.5pt, sharp corners, colback=white, colframe=black, top=6pt, bottom=6pt, left=8pt, right=8pt]
+{\\large\\textbf{OPTICAL ANSWER SHEET}}${headerInfo ? ` \\hfill {\\small ${headerInfo}}` : ''}
+\\vspace{4pt}
+\\hrule height 0.8pt
+\\vspace{8pt}
+${topBlockTex}
+\\noindent
+${colsTex}
 \\end{tcolorbox}`;
   }
 }

@@ -255,6 +255,47 @@ Write all your answers clearly in the designated boxes. Work outside the boxes w
             </label>
           </div>
         </div>
+
+        <!-- Optik Form (Sınav Sonu) Section -->
+        <div class="form-group" style="margin-top: 0.85rem; padding: 0.75rem; background: var(--bg-subtle); border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.45rem;">
+            <label class="form-label" style="margin-bottom: 0; display: flex; align-items: center; gap: 6px; font-weight: 600;">
+              <i class="fa-regular fa-circle-dot text-primary"></i> Optik Form (Sınav Sonu)
+            </label>
+            <button type="button" id="btnToggleOptical" class="btn btn-icon btn-sm" title="Sınav Sonuna Optik Form Ekle / Kaldır" style="width: 30px; height: 28px;">
+              <i class="fa-solid fa-eye-slash text-muted"></i>
+            </button>
+          </div>
+
+          <div id="opticalSettingsBody" style="display: none; flex-direction: column; gap: 0.45rem; padding-top: 0.4rem; border-top: 1px dashed var(--border-color); font-size: 0.78rem;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+              <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; margin: 0;" title="Sınavdaki çoktan seçmeli soru sayısını otomatik algıla">
+                <input type="checkbox" id="metaOpticalAutoCount" checked> Otomatik Soru Sayısı
+              </label>
+              <div style="display: flex; align-items: center; gap: 4px;">
+                <input type="number" id="metaOpticalCount" class="form-control" min="1" max="100" value="20" style="width: 56px; padding: 0.15rem 0.35rem; font-size: 0.76rem; text-align: center;" disabled>
+                <span style="color: var(--text-muted); font-size: 0.72rem;">Soru</span>
+              </div>
+            </div>
+
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;">
+              <label for="metaOpticalChoices" style="margin: 0; color: var(--text-secondary);">Şık Sayısı</label>
+              <select id="metaOpticalChoices" class="form-control" style="width: auto; padding: 0.15rem 0.4rem; font-size: 0.75rem;">
+                <option value="4">4 Şık (A - D)</option>
+                <option value="5" selected>5 Şık (A - E)</option>
+              </select>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 0.3rem;">
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="metaOpticalIncludeId" checked> Öğrenci No &amp; Kitapçık Kodlama Alanı
+              </label>
+              <label style="display: inline-flex; align-items: center; gap: 6px; cursor: pointer; margin: 0;">
+                <input type="checkbox" id="metaOpticalNewPage" checked> Yeni Sayfada Başlat
+              </label>
+            </div>
+          </div>
+        </div>
       </div>
 
     </aside>
