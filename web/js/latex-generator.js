@@ -365,7 +365,6 @@ ${instructionsTex}
       const qNum = i + 1;
       const pts = this.getQuestionPoints(q);
       const prompt = this.formatLatexText(q.prompt || '');
-      let body = "";
 
       let headerTex = "";
       const imgSrc = q.image_path || q.image_url;

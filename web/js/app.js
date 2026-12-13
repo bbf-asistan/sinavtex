@@ -747,9 +747,10 @@ document.addEventListener("DOMContentLoaded", () => {
       `;
     } else if (effectiveType === "mcq") {
       const choiceFmt = q.choice_format || "(A)";
+      const allowMulti = !!q.allow_multiple;
       const choicesHtml = (q.choices || []).map((c, cIdx) => `
         <div class="mcq-choice-row">
-          <input type="radio" name="mcq_correct_${q.id}" ${c.is_correct ? 'checked' : ''} data-choice-idx="${cIdx}" title="Doğru şık olarak işaretle">
+          <input type="${allowMulti ? 'checkbox' : 'radio'}" class="q-mcq-correct" name="mcq_correct_${q.id}" ${c.is_correct ? 'checked' : ''} data-choice-idx="${cIdx}" title="Doğru şık olarak işaretle">
           <span class="mcq-choice-badge">${formatChoiceLabel(cIdx, choiceFmt)}</span>
           <input type="text" class="form-control q-choice-text" data-choice-idx="${cIdx}" value="${escapeHtml(c.text || '')}" placeholder="Şık açıklaması...">
           <button class="btn btn-sm btn-icon btn-remove-choice" data-choice-idx="${cIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
@@ -759,7 +760,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return `
         <div style="margin-top: 0.6rem;">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.4rem; gap: 8px; flex-wrap: wrap;">
-            <div style="display: flex; align-items: center; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
               <span class="form-label" style="margin-bottom: 0;">Şıklar:</span>
               <select class="form-control q-choice-format" style="width: auto; padding: 0.2rem 0.4rem; font-size: 0.75rem; height: 26px;">
                 <option value="(A)" ${choiceFmt === '(A)' ? 'selected' : ''}>(A), (B), (C)</option>
@@ -779,6 +780,9 @@ document.addEventListener("DOMContentLoaded", () => {
                 <option value="I." ${choiceFmt === 'I.' ? 'selected' : ''}>I., II., III.</option>
                 <option value="[ ]" ${choiceFmt === '[ ]' ? 'selected' : ''}>[ ] Boş Kutu</option>
               </select>
+              <label style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.74rem; color: var(--text-muted); cursor: pointer; margin: 0;" title="Birden fazla doğru şık işaretlenebilsin (Select all that apply)">
+                <input type="checkbox" class="q-mcq-allow-multiple" ${allowMulti ? 'checked' : ''}> Çoklu Doğru
+              </label>
             </div>
             <button class="btn btn-sm btn-add-choice"><i class="fa-solid fa-plus"></i> Şık Ekle</button>
           </div>
@@ -876,9 +880,10 @@ document.addEventListener("DOMContentLoaded", () => {
             `;
           } else if (subType === "mcq") {
             const subFmt = sub.choice_format || "(A)";
+            const subAllowMulti = !!sub.allow_multiple;
             const subChoicesHtml = (sub.choices || []).map((c, cIdx) => `
               <div class="mcq-choice-row">
-                <input type="radio" class="q-sub-mcq-correct" name="sub_mcq_correct_${q.id}_${sIdx}" ${c.is_correct ? 'checked' : ''} data-sub-idx="${sIdx}" data-choice-idx="${cIdx}" title="Doğru şık olarak işaretle">
+                <input type="${subAllowMulti ? 'checkbox' : 'radio'}" class="q-sub-mcq-correct" name="sub_mcq_correct_${q.id}_${sIdx}" ${c.is_correct ? 'checked' : ''} data-sub-idx="${sIdx}" data-choice-idx="${cIdx}" title="Doğru şık olarak işaretle">
                 <span class="mcq-choice-badge">${formatChoiceLabel(cIdx, subFmt)}</span>
                 <input type="text" class="form-control q-sub-choice-text" data-sub-idx="${sIdx}" data-choice-idx="${cIdx}" value="${escapeHtml(c.text || '')}" placeholder="Şık açıklaması...">
                 <button class="btn btn-sm btn-icon btn-remove-sub-choice" data-sub-idx="${sIdx}" data-choice-idx="${cIdx}"><i class="fa-solid fa-trash-can text-danger"></i></button>
@@ -887,7 +892,7 @@ document.addEventListener("DOMContentLoaded", () => {
             subDetailsHtml = `
               <div style="margin-top: 0.4rem;">
                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem; flex-wrap: wrap; gap: 0.3rem;">
-                  <div style="display: flex; align-items: center; gap: 0.35rem;">
+                  <div style="display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap;">
                     <span class="form-label" style="margin-bottom: 0; font-size: 0.72rem;">Şıklar:</span>
                     <select class="form-control q-sub-choice-format" data-sub-idx="${sIdx}" style="width: auto; padding: 0.12rem 0.35rem; font-size: 0.72rem;">
                       <option value="(A)" ${subFmt === '(A)' ? 'selected' : ''}>(A), (B)</option>
@@ -901,6 +906,9 @@ document.addEventListener("DOMContentLoaded", () => {
                       <option value="1." ${subFmt === '1.' ? 'selected' : ''}>1., 2.</option>
                       <option value="[ ]" ${subFmt === '[ ]' || subFmt === 'box' ? 'selected' : ''}>[ ] Kutu</option>
                     </select>
+                    <label style="display: inline-flex; align-items: center; gap: 3px; font-size: 0.71rem; color: var(--text-muted); cursor: pointer; margin: 0;" title="Birden fazla doğru şık işaretlenebilsin (Select all that apply)">
+                      <input type="checkbox" class="q-sub-mcq-allow-multiple" data-sub-idx="${sIdx}" ${subAllowMulti ? 'checked' : ''}> Çoklu Doğru
+                    </label>
                   </div>
                   <button class="btn btn-sm btn-add-sub-choice" data-sub-idx="${sIdx}" style="font-size: 0.72rem; padding: 0.15rem 0.45rem;"><i class="fa-solid fa-plus"></i> Şık</button>
                 </div>
@@ -1282,11 +1290,33 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       });
 
-      card.querySelectorAll("input[type='radio'][name^='mcq_correct']").forEach(r => {
+      const mcqMultiCb = card.querySelector(".q-mcq-allow-multiple");
+      if (mcqMultiCb) {
+        mcqMultiCb.addEventListener("change", (e) => {
+          q.allow_multiple = e.target.checked;
+          if (!q.allow_multiple && Array.isArray(q.choices)) {
+            let found = false;
+            q.choices.forEach(c => {
+              if (c.is_correct) {
+                if (!found) found = true;
+                else c.is_correct = false;
+              }
+            });
+          }
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      }
+
+      card.querySelectorAll(".q-mcq-correct").forEach(r => {
         r.addEventListener("change", (e) => {
           const cIdx = parseInt(e.target.getAttribute("data-choice-idx"));
-          if (q.choices) {
-            q.choices.forEach((c, idx) => c.is_correct = (idx === cIdx));
+          if (q.choices && q.choices[cIdx]) {
+            if (q.allow_multiple) {
+              q.choices[cIdx].is_correct = e.target.checked;
+            } else {
+              q.choices.forEach((c, idx) => c.is_correct = (idx === cIdx));
+            }
             renderLivePreview();
           }
         });
@@ -1471,12 +1501,38 @@ document.addEventListener("DOMContentLoaded", () => {
         });
       });
 
+      card.querySelectorAll(".q-sub-mcq-allow-multiple").forEach(cb => {
+        cb.addEventListener("change", (e) => {
+          const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
+          const sub = q.subparts[sIdx];
+          sub.allow_multiple = e.target.checked;
+          if (!sub.allow_multiple && Array.isArray(sub.choices)) {
+            let found = false;
+            sub.choices.forEach(c => {
+              if (c.is_correct) {
+                if (!found) found = true;
+                else c.is_correct = false;
+              }
+            });
+          }
+          renderQuestionCards();
+          renderLivePreview();
+        });
+      });
+
       card.querySelectorAll(".q-sub-mcq-correct").forEach(r => {
         r.addEventListener("change", (e) => {
           const sIdx = parseInt(e.target.getAttribute("data-sub-idx"));
           const cIdx = parseInt(e.target.getAttribute("data-choice-idx"));
-          q.subparts[sIdx].choices.forEach((c, idx) => c.is_correct = (idx === cIdx));
-          renderLivePreview();
+          const sub = q.subparts[sIdx];
+          if (sub && sub.choices && sub.choices[cIdx]) {
+            if (sub.allow_multiple) {
+              sub.choices[cIdx].is_correct = e.target.checked;
+            } else {
+              sub.choices.forEach((c, idx) => c.is_correct = (idx === cIdx));
+            }
+            renderLivePreview();
+          }
         });
       });
 
